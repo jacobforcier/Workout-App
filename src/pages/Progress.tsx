@@ -235,6 +235,7 @@ function BenchmarksSection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<Retu
 function BodySection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<ReturnType<typeof listBodyMetrics>>> }) {
   const [weight, setWeight] = useState('')
   const [waist, setWaist] = useState('')
+  const [bodyFat, setBodyFat] = useState('')
   const [date, setDate] = useState(today())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -249,9 +250,11 @@ function BodySection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<ReturnType
         measured_on: date,
         bodyweight_lb: weight ? Number(weight) : null,
         waist_in: waist ? Number(waist) : null,
+        body_fat_pct: bodyFat ? Number(bodyFat) : null,
       })
       setWeight('')
       setWaist('')
+      setBodyFat('')
       q.reload()
     } catch (err) {
       setError(err as Error)
@@ -270,6 +273,11 @@ function BodySection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<ReturnType
       <ChartCard title="Waist" sub="inches">
         <TrendLine data={rows.filter((r) => r.waist_in !== null).map((r) => ({ label: formatDate(r.measured_on), value: Number(r.waist_in) }))} unit="in" />
       </ChartCard>
+      {rows.some((r) => r.body_fat_pct != null) && (
+        <ChartCard title="Body fat" sub="%">
+          <TrendLine data={rows.filter((r) => r.body_fat_pct != null).map((r) => ({ label: formatDate(r.measured_on), value: Number(r.body_fat_pct) }))} unit="%" />
+        </ChartCard>
+      )}
       <Card>
         <h2 className="mb-2 text-lg font-extrabold">Log body metrics</h2>
         <form className="flex flex-col gap-3" onSubmit={submit}>
@@ -280,12 +288,15 @@ function BodySection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<ReturnType
             <Field label="Waist (in)">
               <input className={inputClass} inputMode="decimal" value={waist} onChange={(e) => setWaist(e.target.value.replace(/[^\d.]/g, ''))} />
             </Field>
+            <Field label="Body fat (%)">
+              <input className={inputClass} inputMode="decimal" value={bodyFat} onChange={(e) => setBodyFat(e.target.value.replace(/[^\d.]/g, ''))} />
+            </Field>
           </div>
           <Field label="Date">
             <input className={inputClass} type="date" required value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
           </Field>
           {error && <ErrorBox error={error} title="Couldn't save" />}
-          <Button type="submit" disabled={busy || (!weight && !waist)}>
+          <Button type="submit" disabled={busy || (!weight && !waist && !bodyFat)}>
             {busy ? 'Saving…' : 'Save'}
           </Button>
         </form>

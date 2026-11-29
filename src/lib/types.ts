@@ -35,6 +35,10 @@ export interface Athlete {
   custom_rotation: (string | null)[] | null
   /** The login this profile belongs to; null for kids and anyone without a login. */
   user_id: string | null
+  /** Shown on the family leaderboard (adults only). */
+  on_leaderboard: boolean
+  /** Share the change in weight, waist and body fat (never the raw numbers) on the leaderboard. */
+  share_body_trend: boolean
   created_at: string
 }
 
@@ -91,6 +95,7 @@ export interface BodyMetric {
   measured_on: string
   bodyweight_lb: number | null
   waist_in: number | null
+  body_fat_pct: number | null
 }
 
 export interface NutritionTargets {

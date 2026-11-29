@@ -1,0 +1,54 @@
+[
+  {
+    "id": "swings_5min",
+    "name": "Swing test",
+    "unit": "reps",
+    "goal": "Most two-hand swings in 5 minutes",
+    "how": "Use your usual swing bell. Park it and rest whenever you need to; only clean reps count.",
+    "safety": "Stop the moment your back takes over from your hips. A bad rep doesn't count."
+  },
+  {
+    "id": "suitcase_hold",
+    "name": "Suitcase hold",
+    "unit": "seconds",
+    "goal": "Longest one-arm suitcase hold, weaker hand",
+    "how": "Stand tall holding your working bell at your side, shoulders level. Your score is the weaker hand's time.",
+    "safety": "Capped at 120 seconds. Set the bell down before your grip opens.",
+    "cap": 120
+  },
+  {
+    "id": "plank",
+    "name": "Plank hold",
+    "unit": "seconds",
+    "goal": "Longest forearm plank",
+    "how": "Straight line from head to heels, squeeze glutes. Time stops when the hips sag or pike.",
+    "safety": "Capped at 180 seconds.",
+    "cap": 180
+  },
+  {
+    "id": "goblet_squats_2min",
+    "name": "Goblet squat test",
+    "unit": "reps",
+    "goal": "Most goblet squats in 2 minutes",
+    "how": "Use your working goblet-squat bell. Full depth you can own, stand all the way up. Rest at the top if needed.",
+    "safety": "Stop if your knees cave or your heels lift."
+  },
+  {
+    "id": "wall_sit",
+    "name": "Wall sit",
+    "unit": "seconds",
+    "goal": "Longest wall sit, thighs parallel",
+    "how": "Back flat on the wall, knees over ankles. No hands on legs.",
+    "safety": "Capped at 180 seconds. Skip it if a knee hurts.",
+    "cap": 180
+  },
+  {
+    "id": "goblet_carry",
+    "name": "Goblet carry",
+    "unit": "seconds",
+    "goal": "Longest goblet carry (walk holding the bell at your chest)",
+    "how": "Walk laps around the house or yard holding your goblet bell at your chest, elbows in.",
+    "safety": "Capped at 180 seconds. Clear the path first.",
+    "cap": 180
+  }
+]

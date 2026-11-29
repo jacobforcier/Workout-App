@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import type { BoardData } from './leaderboard'
 import type {
   Athlete,
   AthleteInput,
@@ -226,4 +227,28 @@ export async function listRecipes(householdId: string): Promise<Recipe[]> {
 
 export async function getRecipe(id: string): Promise<Recipe | null> {
   return run(() => supabase.from('recipes').select('*').eq('id', id).maybeSingle())
+}
+
+// --- Leaderboard ----------------------------------------------------------
+
+/** Everything the family leaderboard needs, across linked households. null = not in a league yet. */
+export async function getLeagueBoard(): Promise<BoardData | null> {
+  return run<BoardData | null>(() => supabase.rpc('league_board'))
+}
+
+/** Start a league for this household (owner only). Returns the join code to give the other household. */
+export async function createLeague(name: string): Promise<string> {
+  return run<string>(() => supabase.rpc('create_league', { p_name: name }))
+}
+
+export async function joinLeague(code: string): Promise<void> {
+  await run(() => supabase.rpc('join_league', { p_code: code }))
+}
+
+export async function leaveLeague(leagueId: string, householdId: string): Promise<void> {
+  await run(() => supabase.from('league_members').delete().eq('league_id', leagueId).eq('household_id', householdId))
+}
+
+export async function addChallengeEntry(input: { athlete_id: string; week_start: string; challenge_id: string; value: number }): Promise<void> {
+  await run(() => supabase.from('challenge_entries').insert(input))
 }

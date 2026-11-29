@@ -18,6 +18,8 @@ const blankAthlete = (kind: Athlete['kind'] = 'adult'): AthleteInput => ({
   has_pullup_bar: false,
   has_dip_bars: false,
   custom_rotation: null,
+  on_leaderboard: kind === 'adult',
+  share_body_trend: false,
 })
 
 export default function Family() {
@@ -156,6 +158,8 @@ function AthleteForm({
     has_pullup_bar: initial.has_pullup_bar,
     has_dip_bars: initial.has_dip_bars,
     custom_rotation: initial.custom_rotation ? [...initial.custom_rotation] : null,
+    on_leaderboard: initial.on_leaderboard ?? initial.kind === 'adult',
+    share_body_trend: initial.share_body_trend ?? false,
   })
   const [customBell, setCustomBell] = useState('')
   const [busy, setBusy] = useState(false)
@@ -259,6 +263,25 @@ function AthleteForm({
 
         <Toggle label="Has a pull-up bar" checked={form.has_pullup_bar} onChange={(v) => set('has_pullup_bar', v)} />
         <Toggle label="Has dip bars" checked={form.has_dip_bars} onChange={(v) => set('has_dip_bars', v)} />
+
+        {form.kind === 'adult' && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/50">
+            <Toggle
+              label="Show on the family leaderboard"
+              hint="Linked households see sessions, PRs, and challenge results."
+              checked={form.on_leaderboard}
+              onChange={(v) => set('on_leaderboard', v)}
+            />
+            {form.on_leaderboard && (
+              <Toggle
+                label="Share body trends"
+                hint="Only the change over the last month (e.g. waist −0.5 in). Never your actual weight, waist, or body fat."
+                checked={form.share_body_trend}
+                onChange={(v) => set('share_body_trend', v)}
+              />
+            )}
+          </div>
+        )}
 
         <WeeklyPlanEditor form={form} onChange={(plan) => set('custom_rotation', plan)} />
 
