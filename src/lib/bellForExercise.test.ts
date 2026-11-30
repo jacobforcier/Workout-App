@@ -19,9 +19,12 @@ describe('bellForExercise', () => {
     expect(bellForExercise('goblet_squat', 35, {}, prev)).toBe(53)
     expect(bellForExercise('single_arm_press', 35, {}, prev)).toBe(35)
   })
-  it('follows a new session bell when last time just used the session bell', () => {
-    // Moving up from 18 to 26: every exercise that was at 18 follows the new session bell.
-    expect(bellForExercise('goblet_squat', 26, {}, last(18, [['goblet_squat', 18]]))).toBe(26)
+  it('a heavier session bell does not move a lift that has history', () => {
+    // Sue, Nov 30: session bell set to 35, press was 20 last time. The press stays at 20.
+    expect(bellForExercise('single_arm_press', 35, {}, last(20, [['single_arm_press', 20]]))).toBe(20)
+  })
+  it('the session bell still sets lifts with no history', () => {
+    expect(bellForExercise('goblet_squat', 26, {}, last(18, [['single_arm_press', 18]]))).toBe(26)
   })
   it('does not drop an exercise to a lighter session bell', () => {
     // Last time the session bell and the swing were both 53; today the session bell is 35.

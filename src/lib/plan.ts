@@ -249,14 +249,13 @@ export interface EntryLog {
   edited?: boolean
 }
 
-/** Pre-filled log: the target reps/seconds and the session bell for loaded exercises. */
 /**
- * The bell an exercise should default to. With more than one bell, people use different bells for
- * different lifts (heavy for swings and squats, light for presses), so a choice sticks:
- * 1. the bell picked for this exercise earlier in this session,
- * 2. else the bell used for it last time, but only if that was a deliberate pick (different from
- *    last session's main bell), so changing the session bell still moves everything else,
- * 3. else the session bell.
+ * The bell an exercise defaults to. Each lift keeps its own bell:
+ * 1. the bell picked for this exercise earlier in this session (or on the start screen),
+ * 2. else the heaviest bell used for it last time,
+ * 3. else (a lift with no history) the session bell.
+ * The session bell never moves a lift that has history: moving up is decided per exercise
+ * (the 3×8 rule), so a new session bell can't silently put a press on a heavier bell.
  */
 export function bellForExercise(
   exerciseId: string,
@@ -270,12 +269,7 @@ export function bellForExercise(
     const used = lastSession.set_logs
       .filter((l) => l.exercise_id === exerciseId && l.weight_lb !== null && l.weight_lb > 0)
       .map((l) => Number(l.weight_lb))
-    if (used.length > 0) {
-      const heaviest = Math.max(...used)
-      // Follow the session bell only when it moved up from what this exercise used last time
-      // (single-bell athletes stepping up). Never drop an exercise to a lighter session bell.
-      if (heaviest !== lastSession.bell_lb || sessionBell < heaviest) return heaviest
-    }
+    if (used.length > 0) return Math.max(...used)
   }
   return sessionBell
 }
@@ -296,6 +290,8 @@ export interface LogContext {
   /** Exercise actually done for an item (substitutions). */
   exerciseFor: (itemKey: string) => string
   bell: number
+  /** Bell per exercise; EMOMs use it. Falls back to `bell`. */
+  bellFor?: (exerciseId: string) => number
   emomReps: Record<string, number[]>
   /** Minutes started per EMOM step; only these are logged. */
   emomReached: Record<string, number>
@@ -315,7 +311,7 @@ export function buildSetLogs(steps: PlanStep[], ctx: LogContext): SetLogInput[] 
           exercise_id: exerciseId,
           set_number: i + 1,
           reps: r,
-          weight_lb: isLoaded(exerciseId) ? ctx.bell : null,
+          weight_lb: isLoaded(exerciseId) ? (ctx.bellFor ? ctx.bellFor(exerciseId) : ctx.bell) : null,
           seconds: null,
           side: 'both',
           rest_sec: null,

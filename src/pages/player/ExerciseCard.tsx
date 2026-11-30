@@ -14,6 +14,7 @@ export default function ExerciseCard({
   lastTime,
   kidMode,
   suffix,
+  weight,
 }: {
   pills: string[]
   item: WorkoutItem
@@ -25,6 +26,8 @@ export default function ExerciseCard({
   kidMode: boolean
   /** Extra text after the target, e.g. "every minute". */
   suffix?: string
+  /** The bell this set will be logged with (loaded exercises). */
+  weight?: number | null
 }) {
   const exercise = getExercise(exerciseId)
   const substituted = exerciseId !== item.exerciseId
@@ -47,6 +50,7 @@ export default function ExerciseCard({
           {targetText(item)}
           {sideLabel && <span className="text-slate-700 dark:text-slate-200"> · {sideLabel}</span>}
           {suffix && <span className="text-slate-700 dark:text-slate-200"> {suffix}</span>}
+          {weight ? <span className="text-slate-900 dark:text-slate-50"> · 🔔 {weight} lb</span> : null}
         </p>
         {lastTime && <LastTime text={lastTime} />}
         {item.note && <p className="mt-1 text-slate-700 dark:text-slate-300">{item.note}</p>}
@@ -71,8 +75,8 @@ export default function ExerciseCard({
 
 export function LastTime({ text }: { text: string }) {
   return (
-    <p className="mt-1 text-base font-semibold text-slate-600 dark:text-slate-300">
-      <span aria-hidden>↺ </span>Last time: <span className="tabular text-slate-900 dark:text-slate-100">{text}</span>
+    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+      <span aria-hidden>↺ </span>Last time: <span className="tabular">{text}</span>
     </p>
   )
 }

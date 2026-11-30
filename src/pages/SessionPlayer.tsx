@@ -29,7 +29,7 @@ import {
   type PlanStep,
   type WorkStep,
 } from '../lib/plan'
-import { bellUpSuggestions, progressionUnits, restUsed, suggestProgressions, type Suggestion } from '../lib/progression'
+import { bellUpSuggestions, previousBell, progressionUnits, restUsed, suggestProgressions, type Suggestion } from '../lib/progression'
 import { lastSessionWithExercise, lastSetValues, lastTimeForExercise, personalRecords, summarizeExercise } from '../lib/records'
 import { weeklyStreak, weekStatus } from '../lib/schedule'
 import { athleteStats } from '../lib/stats'
@@ -154,14 +154,22 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
 
   // Bell picked per exercise this session, so a heavier bell on set 1 carries to the later sets.
   const [bellByExercise, setBellByExercise] = useState<Record<string, number>>({})
+  // The bell follows the exercise: the newest session of any workout that used it in the same part (warm-up or main).
+  const refFor = useCallback(
+    (exId: string, section: 'warmup' | 'main') => (recentAny.data && lastSessionWithExercise(exId, recentAny.data, section, isWarmupOnly)) || lastSession,
+    [recentAny.data, lastSession],
+  )
+  const defaultBellFor = useCallback(
+    (exId: string, section: 'warmup' | 'main' = 'main') => bellForExercise(exId, sessionBell, bellByExercise, refFor(exId, section)),
+    [sessionBell, bellByExercise, refFor],
+  )
   const logFor = useCallback(
     (e: Entry): EntryLog => {
       if (logs[e.id]) return logs[e.id]
       const exId = exerciseFor(e.itemKey, e.item.exerciseId)
-      // The bell follows the exercise: the newest session of any workout that used it in the same part (warm-up or main).
       const section = e.id.startsWith('warmup') ? 'warmup' : 'main'
-      const ref = (recentAny.data && lastSessionWithExercise(exId, recentAny.data, section, isWarmupOnly)) || lastSession
-      const base = defaultEntryLog(e, exId, bellForExercise(exId, sessionBell, bellByExercise, ref))
+      const ref = refFor(exId, section)
+      const base = defaultEntryLog(e, exId, defaultBellFor(exId, section))
       // Main work starts from what was actually done last time (any workout), not the fixed target.
       // Warm-ups keep their targets: they can't be edited in the player.
       const last = section === 'main' && ref ? lastSetValues(exId, e.setNumber, ref.set_logs) : null
@@ -172,7 +180,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         seconds: e.item.seconds !== undefined && last.seconds !== null ? last.seconds : base.seconds,
       }
     },
-    [logs, exerciseFor, sessionBell, bellByExercise, lastSession, recentAny.data],
+    [logs, exerciseFor, refFor, defaultBellFor],
   )
   const updateEntry = (e: Entry, patch: Partial<EntryLog>) => {
     if (patch.weight !== undefined && patch.weight !== null) {
@@ -259,20 +267,40 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
 
   const addSet = (unitKey: string, current: number) => setOverrides((o) => ({ ...o, sets: { ...o.sets, [unitKey]: current + 1 } }))
 
+  /** Loaded main-work exercises (after swaps), in order; for a unit key, only that unit's ('workout' = all). */
+  const loadedMainExercises = (unitKey = 'workout'): string[] => {
+    const ids: string[] = []
+    for (const st of steps) {
+      if (st.section !== 'main' || (unitKey !== 'workout' && st.unitKey !== unitKey)) continue
+      const exIds = st.kind === 'emom' ? [exerciseFor(st.itemKey, st.item.exerciseId)] : stepEntries(st).map((e) => exerciseFor(e.itemKey, e.item.exerciseId))
+      for (const id of exIds) if (isLoaded(id) && !ids.includes(id)) ids.push(id)
+    }
+    return ids
+  }
+  const setBells = (pairs: [string, number][]) => setBellByExercise((b) => ({ ...b, ...Object.fromEntries(pairs) }))
+
   const applySuggestion = (sg: Suggestion) => {
     if (sg.kind === 'add_set' && sg.to) setOverrides((o) => ({ ...o, sets: { ...o.sets, [sg.unitKey]: sg.to! } }))
     if (sg.kind === 'shorten_rest' && sg.to) setOverrides((o) => ({ ...o, rest: { ...o.rest, [sg.unitKey]: sg.to! } }))
     if (sg.kind === 'next_bell' && sg.to && sg.unitKey.startsWith('exercise:')) {
-      const id = sg.unitKey.slice('exercise:'.length)
+      setBells([[sg.unitKey.slice('exercise:'.length), sg.to]])
+    } else if (sg.kind === 'next_bell' && sg.to) {
+      // Workout-level bell-up (EMOMs): that unit's lifts only.
       const to = sg.to
-      setBellByExercise((b) => ({ ...b, [id]: to }))
-    } else if ((sg.kind === 'next_bell' || sg.kind === 'step_back') && sg.to) setSessionBell(sg.to)
+      setBells(loadedMainExercises(sg.unitKey).map((id) => [id, to]))
+    } else if (sg.kind === 'step_back' && sg.to) {
+      // Each lift in scope drops one bell from its own default.
+      setBells(loadedMainExercises(sg.unitKey).map((id) => {
+        const cur = defaultBellFor(id)
+        return [id, previousBell(cur, athlete.available_bells_lb) ?? cur]
+      }))
+    }
     setApplied((a) => new Set(a).add(sg.unitKey + sg.kind))
   }
 
   const setLogRows = useMemo(
-    (): SetLogInput[] => buildSetLogs(steps, { logs, exerciseFor: exerciseForKey, bell: sessionBell, emomReps, emomReached }),
-    [steps, logs, exerciseForKey, sessionBell, emomReps, emomReached],
+    (): SetLogInput[] => buildSetLogs(steps, { logs, exerciseFor: exerciseForKey, bell: sessionBell, bellFor: (id) => defaultBellFor(id), emomReps, emomReached }),
+    [steps, logs, exerciseForKey, sessionBell, defaultBellFor, emomReps, emomReached],
   )
 
   const mainSteps = steps.filter((s) => s.section === 'main')
@@ -358,10 +386,16 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           </Card>
         )}
 
-        <Card>
-          <h2 className="mb-2 font-extrabold">{kidMode ? 'Your bell' : 'Bell for this session'}</h2>
-          <BellPicker bells={bells} value={sessionBell} onChange={setSessionBell} />
-        </Card>
+        <BellsCard
+          kidMode={kidMode}
+          bells={bells}
+          lifts={loadedMainExercises().map((id) => ({ id, bell: defaultBellFor(id), isNew: !refFor(id, 'main')?.set_logs.some((l) => l.exercise_id === id && (l.weight_lb ?? 0) > 0) }))}
+          onChange={(id, bell) => setBells([[id, bell]])}
+          onAll={(bell) => {
+            setSessionBell(bell)
+            setBells(loadedMainExercises().map((id) => [id, bell]))
+          }}
+        />
 
         {swapped.length > 0 && (
           <Card>
@@ -540,6 +574,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
                   onSwap={(id) => setSubs((s) => ({ ...s, [e.itemKey]: id }))}
                   lastTime={lastTimeFor(exId)}
                   kidMode={kidMode}
+                  weight={isLoaded(exId) ? log.weight : null}
                 />
                 <Card className="flex flex-col gap-4">
                   {e.item.seconds !== undefined && (
@@ -591,6 +626,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
                   lastTime={lastTimeFor(exId)}
                   kidMode={kidMode}
                   suffix="every minute"
+                  weight={isLoaded(exId) ? defaultBellFor(exId) : null}
                 />
                 <EmomPanel
                   minutes={step.minutes}
@@ -750,3 +786,72 @@ function SavedScreen({ athlete, kidMode, onDone }: { athlete: Athlete; kidMode: 
   )
 }
 
+
+/** Start screen: the bell each lift will use, changeable before starting. */
+function BellsCard({
+  kidMode,
+  bells,
+  lifts,
+  onChange,
+  onAll,
+}: {
+  kidMode: boolean
+  bells: number[]
+  lifts: { id: string; bell: number; isNew: boolean }[]
+  onChange: (exerciseId: string, bell: number) => void
+  onAll: (bell: number) => void
+}) {
+  const [showAll, setShowAll] = useState(false)
+  if (lifts.length === 0) return null
+  return (
+    <Card>
+      <h2 className="font-extrabold">{kidMode ? 'Your bells' : 'Bells for this workout'}</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-300">Each lift starts on the bell it used last time. Change any of them here or during the set.</p>
+      <ul className="mt-3 flex flex-col gap-2">
+        {lifts.map((l) => (
+          <li key={l.id} className="flex items-center justify-between gap-3">
+            <span className="font-semibold">
+              {exerciseName(l.id)}
+              {l.isNew && <span className="ml-1 text-xs font-normal text-slate-500">new</span>}
+            </span>
+            <select
+              aria-label={`Bell for ${exerciseName(l.id)}`}
+              className="tabular min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 font-bold dark:border-slate-700 dark:bg-slate-900"
+              value={l.bell}
+              onChange={(e) => onChange(l.id, Number(e.target.value))}
+            >
+              {[...new Set([...bells, l.bell])]
+                .sort((a, b) => a - b)
+                .map((b) => (
+                  <option key={b} value={b}>
+                    {b} lb
+                  </option>
+                ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+      {lifts.length > 1 && (
+        <div className="mt-3">
+          {showAll ? (
+            <>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Put every lift on:</p>
+              <BellPicker
+                bells={bells}
+                value={-1}
+                onChange={(b) => {
+                  onAll(b)
+                  setShowAll(false)
+                }}
+              />
+            </>
+          ) : (
+            <button type="button" className="text-sm font-semibold text-brand-700 underline dark:text-brand-500" onClick={() => setShowAll(true)}>
+              Same bell for everything…
+            </button>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
