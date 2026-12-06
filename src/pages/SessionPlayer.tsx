@@ -154,6 +154,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
 
   // Bell picked per exercise this session, so a heavier bell on set 1 carries to the later sets.
   const [bellByExercise, setBellByExercise] = useState<Record<string, number>>({})
+  // Reps set per exercise on the start screen; they replace the pre-filled reps for every main-work set of that lift.
+  const [repsByExercise, setRepsByExercise] = useState<Record<string, number>>({})
   // The bell follows the exercise: the newest session of any workout that used it in the same part (warm-up or main).
   const refFor = useCallback(
     (exId: string, section: 'warmup' | 'main') => (recentAny.data && lastSessionWithExercise(exId, recentAny.data, section, isWarmupOnly)) || lastSession,
@@ -173,14 +175,18 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
       // Main work starts from what was actually done last time (any workout), not the fixed target.
       // Warm-ups keep their targets: they can't be edited in the player.
       const last = section === 'main' && ref ? lastSetValues(exId, e.setNumber, ref.set_logs) : null
-      if (!last) return base
-      return {
-        ...base,
-        reps: e.item.reps !== undefined && last.reps !== null ? last.reps : base.reps,
-        seconds: e.item.seconds !== undefined && last.seconds !== null ? last.seconds : base.seconds,
-      }
+      const filled = !last
+        ? base
+        : {
+            ...base,
+            reps: e.item.reps !== undefined && last.reps !== null ? last.reps : base.reps,
+            seconds: e.item.seconds !== undefined && last.seconds !== null ? last.seconds : base.seconds,
+          }
+      // Reps picked on the start screen win, and count as edited (they're the athlete's own numbers).
+      const picked = section === 'main' && e.item.reps !== undefined ? repsByExercise[exId] : undefined
+      return picked !== undefined ? { ...filled, reps: picked, edited: true } : filled
     },
-    [logs, exerciseFor, refFor, defaultBellFor],
+    [logs, exerciseFor, refFor, defaultBellFor, repsByExercise],
   )
   const updateEntry = (e: Entry, patch: Partial<EntryLog>) => {
     if (patch.weight !== undefined && patch.weight !== null) {
@@ -200,7 +206,32 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
     return `${found.text} · ${formatDate(found.performedOn, { weekday: 'short', month: 'short', day: 'numeric' })}${source}`
   }
 
-  const repsForEmom = (s: EmomStep) => emomReps[s.id] ?? Array.from({ length: s.minutes }, () => s.item.reps ?? 0)
+  const repsForEmom = (s: EmomStep) => {
+    if (emomReps[s.id]) return emomReps[s.id]
+    const picked = s.section === 'main' ? repsByExercise[exerciseFor(s.itemKey, s.item.exerciseId)] : undefined
+    return Array.from({ length: s.minutes }, () => picked ?? s.item.reps ?? 0)
+  }
+
+  /** Main-work lifts counted in reps (after swaps), in order, with the reps they'll start at. */
+  const repLifts = (): { id: string; reps: number; perSide: boolean; unit: string }[] => {
+    const out: { id: string; reps: number; perSide: boolean; unit: string }[] = []
+    for (const st of steps) {
+      if (st.section !== 'main') continue
+      if (st.kind === 'emom') {
+        const id = exerciseFor(st.itemKey, st.item.exerciseId)
+        if (st.item.reps !== undefined && !out.some((x) => x.id === id)) {
+          out.push({ id, reps: repsForEmom(st)[0] ?? st.item.reps, perSide: false, unit: st.item.unit === 'steps' ? 'steps' : 'reps' })
+        }
+        continue
+      }
+      for (const e of stepEntries(st)) {
+        const id = exerciseFor(e.itemKey, e.item.exerciseId)
+        if (e.item.reps === undefined || out.some((x) => x.id === id)) continue
+        out.push({ id, reps: logFor(e).reps ?? e.item.reps, perSide: e.side === 'each', unit: e.item.unit === 'steps' ? 'steps' : 'reps' })
+      }
+    }
+    return out
+  }
 
   const stepDone = (s: PlanStep) => (s.kind === 'emom' ? !!logs[s.id]?.done : stepEntries(s).every((e) => logs[e.id]?.done))
 
@@ -389,7 +420,21 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         <BellsCard
           kidMode={kidMode}
           bells={bells}
-          lifts={loadedMainExercises().map((id) => ({ id, bell: defaultBellFor(id), isNew: !refFor(id, 'main')?.set_logs.some((l) => l.exercise_id === id && (l.weight_lb ?? 0) > 0) }))}
+          lifts={(() => {
+            const loaded = loadedMainExercises()
+            const reps = repLifts()
+            const order = [...loaded, ...reps.map((r) => r.id).filter((id) => !loaded.includes(id))]
+            return order.map((id) => {
+              const r = reps.find((x) => x.id === id)
+              return {
+                id,
+                bell: loaded.includes(id) ? defaultBellFor(id) : null,
+                isNew: loaded.includes(id) && !refFor(id, 'main')?.set_logs.some((l) => l.exercise_id === id && (l.weight_lb ?? 0) > 0),
+                reps: r ? { value: r.reps, perSide: r.perSide, unit: r.unit } : null,
+              }
+            })
+          })()}
+          onReps={(id, reps) => setRepsByExercise((m) => ({ ...m, [id]: reps }))}
           onChange={(id, bell) => setBells([[id, bell]])}
           onAll={(bell) => {
             setSessionBell(bell)
@@ -787,51 +832,70 @@ function SavedScreen({ athlete, kidMode, onDone }: { athlete: Athlete; kidMode: 
 }
 
 
-/** Start screen: the bell each lift will use, changeable before starting. */
+/** Start screen: the reps and bell each lift will start at, changeable before starting. */
 function BellsCard({
   kidMode,
   bells,
   lifts,
   onChange,
   onAll,
+  onReps,
 }: {
   kidMode: boolean
   bells: number[]
-  lifts: { id: string; bell: number; isNew: boolean }[]
+  lifts: { id: string; bell: number | null; isNew: boolean; reps: { value: number; perSide: boolean; unit: string } | null }[]
   onChange: (exerciseId: string, bell: number) => void
   onAll: (bell: number) => void
+  onReps: (exerciseId: string, reps: number) => void
 }) {
   const [showAll, setShowAll] = useState(false)
   if (lifts.length === 0) return null
+  const loadedCount = lifts.filter((l) => l.bell !== null).length
   return (
     <Card>
-      <h2 className="font-extrabold">{kidMode ? 'Your bells' : 'Bells for this workout'}</h2>
-      <p className="text-sm text-slate-600 dark:text-slate-300">Each lift starts on the bell it used last time. Change any of them here or during the set.</p>
-      <ul className="mt-3 flex flex-col gap-2">
+      <h2 className="font-extrabold">{kidMode ? 'Your reps and bells' : 'Reps and bells for this workout'}</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Each lift starts at its numbers from last time. Change the reps or bell here, or during the set. New reps apply to every set of that lift.
+      </p>
+      <ul className="mt-3 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {lifts.map((l) => (
-          <li key={l.id} className="flex items-center justify-between gap-3">
+          <li key={l.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
             <span className="font-semibold">
               {exerciseName(l.id)}
               {l.isNew && <span className="ml-1 text-xs font-normal text-slate-500">new</span>}
             </span>
-            <select
-              aria-label={`Bell for ${exerciseName(l.id)}`}
-              className="tabular min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 font-bold dark:border-slate-700 dark:bg-slate-900"
-              value={l.bell}
-              onChange={(e) => onChange(l.id, Number(e.target.value))}
-            >
-              {[...new Set([...bells, l.bell])]
-                .sort((a, b) => a - b)
-                .map((b) => (
-                  <option key={b} value={b}>
-                    {b} lb
-                  </option>
-                ))}
-            </select>
+            <div className="flex items-center justify-between gap-3">
+              {l.reps ? (
+                <RepsControl
+                  name={exerciseName(l.id)}
+                  value={l.reps.value}
+                  label={`${l.reps.unit}${l.reps.perSide ? '/side' : ''}`}
+                  onChange={(v) => onReps(l.id, v)}
+                />
+              ) : (
+                <span />
+              )}
+              {l.bell !== null && (
+                <select
+                  aria-label={`Bell for ${exerciseName(l.id)}`}
+                  className="tabular min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 font-bold dark:border-slate-700 dark:bg-slate-900"
+                  value={l.bell}
+                  onChange={(e) => onChange(l.id, Number(e.target.value))}
+                >
+                  {[...new Set([...bells, l.bell])]
+                    .sort((a, b) => a - b)
+                    .map((b) => (
+                      <option key={b} value={b}>
+                        {b} lb
+                      </option>
+                    ))}
+                </select>
+              )}
+            </div>
           </li>
         ))}
       </ul>
-      {lifts.length > 1 && (
+      {loadedCount > 1 && (
         <div className="mt-3">
           {showAll ? (
             <>
@@ -853,5 +917,24 @@ function BellsCard({
         </div>
       )}
     </Card>
+  )
+}
+
+/** Compact − n + control for the start screen. */
+function RepsControl({ name, value, label, onChange }: { name: string; value: number; label: string; onChange: (v: number) => void }) {
+  const btn =
+    'flex size-11 items-center justify-center rounded-xl border-2 border-slate-300 text-2xl font-bold active:bg-slate-100 dark:border-slate-700 dark:active:bg-slate-800'
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" className={btn} aria-label={`Fewer reps for ${name}`} onClick={() => onChange(Math.max(1, value - 1))}>
+        −
+      </button>
+      <span className="tabular min-w-[4.5rem] text-center" aria-live="polite">
+        <span className="text-xl font-extrabold">{value}</span> <span className="text-sm text-slate-500">{label}</span>
+      </span>
+      <button type="button" className={btn} aria-label={`More reps for ${name}`} onClick={() => onChange(Math.min(200, value + 1))}>
+        +
+      </button>
+    </div>
   )
 }
