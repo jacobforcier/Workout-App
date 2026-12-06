@@ -156,6 +156,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   const [bellByExercise, setBellByExercise] = useState<Record<string, number>>({})
   // Reps set per exercise on the start screen; they replace the pre-filled reps for every main-work set of that lift.
   const [repsByExercise, setRepsByExercise] = useState<Record<string, number>>({})
+  // Warm-up reps set on the start screen, per warm-up item (every round of it).
+  const [warmupReps, setWarmupReps] = useState<Record<string, number>>({})
   // The bell follows the exercise: the newest session of any workout that used it in the same part (warm-up or main).
   const refFor = useCallback(
     (exId: string, section: 'warmup' | 'main') => (recentAny.data && lastSessionWithExercise(exId, recentAny.data, section, isWarmupOnly)) || lastSession,
@@ -183,10 +185,10 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
             seconds: e.item.seconds !== undefined && last.seconds !== null ? last.seconds : base.seconds,
           }
       // Reps picked on the start screen win, and count as edited (they're the athlete's own numbers).
-      const picked = section === 'main' && e.item.reps !== undefined ? repsByExercise[exId] : undefined
-      return picked !== undefined ? { ...filled, reps: picked, edited: true } : filled
+      const picked = e.item.reps === undefined ? undefined : section === 'main' ? repsByExercise[exId] : warmupReps[e.itemKey]
+      return picked !== undefined && picked !== filled.reps ? { ...filled, reps: picked, edited: true } : filled
     },
-    [logs, exerciseFor, refFor, defaultBellFor, repsByExercise],
+    [logs, exerciseFor, refFor, defaultBellFor, repsByExercise, warmupReps],
   )
   const updateEntry = (e: Entry, patch: Partial<EntryLog>) => {
     if (patch.weight !== undefined && patch.weight !== null) {
@@ -435,6 +437,24 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
             })
           })()}
           onReps={(id, reps) => setRepsByExercise((m) => ({ ...m, [id]: reps }))}
+          warmup={(() => {
+            const wu = steps.find((x) => x.kind === 'checklist')
+            if (!wu || wu.kind !== 'checklist') return []
+            const out: { key: string; id: string; reps: number; label: string }[] = []
+            for (const e of wu.entries) {
+              if (e.item.reps === undefined || out.some((x) => x.key === e.itemKey)) continue
+              const rounds = wu.entries.filter((x) => x.itemKey === e.itemKey).length
+              const side = e.item.perSide ? (e.item.sideNames ? ' each way' : '/side') : ''
+              out.push({
+                key: e.itemKey,
+                id: exerciseFor(e.itemKey, e.item.exerciseId),
+                reps: logFor(e).reps ?? e.item.reps,
+                label: `${e.item.unit === 'steps' ? 'steps' : 'reps'}${side}${rounds > 1 && !e.item.alternateSides ? ` ×${rounds}` : ''}`,
+              })
+            }
+            return out
+          })()}
+          onWarmupReps={(key, reps) => setWarmupReps((m) => ({ ...m, [key]: reps }))}
           onChange={(id, bell) => setBells([[id, bell]])}
           onAll={(bell) => {
             setSessionBell(bell)
@@ -563,7 +583,9 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           {stepDone(step) && ' · ✓ logged'}
         </p>
 
-        {step.kind === 'checklist' && <ChecklistView step={step} exerciseFor={exerciseFor} setSubs={setSubs} kidMode={kidMode} />}
+        {step.kind === 'checklist' && (
+          <ChecklistView step={step} exerciseFor={exerciseFor} setSubs={setSubs} kidMode={kidMode} logFor={logFor} onReps={(e, reps) => updateEntry(e, { reps })} />
+        )}
 
         {step.kind === 'round' && (
           <div className="flex flex-col gap-3">
@@ -719,11 +741,15 @@ function ChecklistView({
   exerciseFor,
   setSubs,
   kidMode,
+  logFor,
+  onReps,
 }: {
   step: ChecklistStep
   exerciseFor: (itemKey: string, prescribed: string) => string
   setSubs: Dispatch<SetStateAction<Record<string, string>>>
   kidMode: boolean
+  logFor: (e: Entry) => EntryLog
+  onReps: (e: Entry, reps: number) => void
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -731,7 +757,7 @@ function ChecklistView({
         <Pill tone="blue">Warm-up</Pill>
       </div>
       <h2 className="text-3xl font-black kid:text-4xl">Warm-up</h2>
-      <p className="-mt-2 text-slate-600 dark:text-slate-300">Easy pace. Tap one to see how. One tap when you're done with all of it.</p>
+      <p className="-mt-2 text-slate-600 dark:text-slate-300">Easy pace. Tap one to see how or to change the reps you did. One tap when you're done with all of it.</p>
       {step.groups.map((g, gi) => (
         <Card key={gi} className="flex flex-col gap-2">
           {g.rounds > 1 && <p className="font-extrabold">{g.rounds} rounds of:</p>}
@@ -740,18 +766,38 @@ function ChecklistView({
               const itemKey = `warmup-${gi}-${ii}`
               const exId = exerciseFor(itemKey, item.exerciseId)
               const options = exerciseOptions(item.exerciseId, kidMode)
+              const entries = step.entries.filter((e) => e.itemKey === itemKey)
+              const reps = item.reps !== undefined ? entries.map((e) => logFor(e).reps ?? item.reps!) : []
+              const changed = reps.some((r) => r !== item.reps)
+              const shown = reps.length && reps.every((r) => r === reps[0]) ? { ...item, reps: reps[0] } : item
               return (
                 <li key={itemKey} className="py-2">
                   <details>
                     <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2">
                       <span className="text-lg font-bold">{exerciseName(exId)}</span>
-                      <span className="tabular font-bold text-brand-700 dark:text-brand-500">
+                      <span className="tabular text-right font-bold text-brand-700 dark:text-brand-500">
                         {item.sets && item.sets > 1 ? `${item.sets} × ` : ''}
-                        {targetText(item)}
+                        {shown === item && changed ? reps.join(', ') + ' ' + (item.unit ?? 'reps') : targetText(shown)}
                         {item.perSide ? (item.sideNames ? ' each way' : ' / side') : ''}
+                        {changed && <span className="block text-xs font-normal text-slate-500">target {targetText(item)}</span>}
                       </span>
                     </summary>
                     <div className="mt-2 flex flex-col gap-2">
+                      {item.reps !== undefined &&
+                        entries.map((e, i) => (
+                          <div key={e.id} className="flex items-center justify-between gap-3">
+                            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                              {entries.length > 1 ? `${e.sideLabel && e.side !== 'each' ? e.sideLabel : `Round ${i + 1}`}` : 'Did'}
+                              {e.side === 'each' ? ` (${e.sideLabel})` : ''}
+                            </span>
+                            <RepsControl
+                              name={exerciseName(exId)}
+                              value={reps[i]}
+                              label={item.unit === 'steps' ? 'steps' : 'reps'}
+                              onChange={(v) => onReps(e, v)}
+                            />
+                          </div>
+                        ))}
                       {options.length > 1 && (
                         <select
                           className="min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900"
@@ -840,6 +886,8 @@ function BellsCard({
   onChange,
   onAll,
   onReps,
+  warmup,
+  onWarmupReps,
 }: {
   kidMode: boolean
   bells: number[]
@@ -847,16 +895,32 @@ function BellsCard({
   onChange: (exerciseId: string, bell: number) => void
   onAll: (bell: number) => void
   onReps: (exerciseId: string, reps: number) => void
+  warmup: { key: string; id: string; reps: number; label: string }[]
+  onWarmupReps: (itemKey: string, reps: number) => void
 }) {
   const [showAll, setShowAll] = useState(false)
-  if (lifts.length === 0) return null
+  if (lifts.length === 0 && warmup.length === 0) return null
   const loadedCount = lifts.filter((l) => l.bell !== null).length
   return (
     <Card>
       <h2 className="font-extrabold">{kidMode ? 'Your reps and bells' : 'Reps and bells for this workout'}</h2>
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        Each lift starts at its numbers from last time. Change the reps or bell here, or during the set. New reps apply to every set of that lift.
+        Warm-ups start at their targets; main lifts at your numbers from last time. Change them here or during the workout. New reps apply to every set or round.
       </p>
+      {warmup.length > 0 && (
+        <>
+          <h3 className="mt-3 text-sm font-extrabold tracking-wide text-slate-500 uppercase">Warm-up</h3>
+          <ul className="mt-1 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
+            {warmup.map((w) => (
+              <li key={w.key} className="flex items-center justify-between gap-3 py-2">
+                <span className="font-semibold">{exerciseName(w.id)}</span>
+                <RepsControl name={exerciseName(w.id)} value={w.reps} label={w.label} onChange={(v) => onWarmupReps(w.key, v)} />
+              </li>
+            ))}
+          </ul>
+          {lifts.length > 0 && <h3 className="mt-4 text-sm font-extrabold tracking-wide text-slate-500 uppercase">Main work</h3>}
+        </>
+      )}
       <ul className="mt-3 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
         {lifts.map((l) => (
           <li key={l.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
