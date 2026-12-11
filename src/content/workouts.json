@@ -503,7 +503,7 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 3, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
         ]
@@ -581,7 +581,7 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 3, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
         ]
@@ -657,7 +657,7 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 3, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
         ]
