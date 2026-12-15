@@ -9,23 +9,26 @@ import type { Athlete, MealEntry } from '../lib/types'
 import { useApp } from '../state/AppContext'
 
 export default function Food() {
-  const { activeAthlete, athletesLoading } = useApp()
-  if (!activeAthlete) {
+  const { session, athletes, athletesLoading } = useApp()
+  // Food logs are private: always the signed-in person's own profile, whatever the switcher shows.
+  const userId = session?.user.id ?? null
+  const own = athletes.find((a) => userId !== null && a.user_id === userId) ?? null
+  if (!own) {
     return athletesLoading ? (
       <Spinner />
     ) : (
       <Card>
         <p>
-          Add an athlete on the{' '}
+          Your food log is tied to your own profile, and this account isn't linked to one yet. Link it on the{' '}
           <Link className="underline" to="/family">
             Family
           </Link>{' '}
-          screen first.
+          screen.
         </p>
       </Card>
     )
   }
-  return <FoodFor key={activeAthlete.id} athlete={activeAthlete} />
+  return <FoodFor key={own.id} athlete={own} />
 }
 
 const round = (n: number) => Math.round(n)
@@ -59,7 +62,7 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <PageTitle sub="Meals Claude logged and planned for you.">Food</PageTitle>
+        <PageTitle sub={`${athlete.name}\u2019s meals, logged and planned by Claude. Only you can see these.`}>Food</PageTitle>
         <Link to="/food/recipes" className="mt-1 shrink-0 rounded-2xl bg-slate-100 px-4 py-2 font-semibold dark:bg-slate-800">
           📖 Recipes
         </Link>

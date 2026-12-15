@@ -62,3 +62,26 @@ body {
     --heat-2: #fb923c;
   }
 }
+
+/* Workout-complete celebration */
+@keyframes celebrate-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes celebrate-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes trainer-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes trainer-press { 0%, 100% { transform: translateY(14px); } 50% { transform: translateY(-4px); } }
+@keyframes trainer-shadow { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.85); } }
+@keyframes trainer-sparkle { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+.celebrate-fade { animation: celebrate-fade 0.25s ease-out both; }
+.celebrate-pop { animation: celebrate-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.1s both; }
+.trainer-body { animation: trainer-bounce 0.7s ease-in-out infinite; }
+.trainer-arms { animation: trainer-press 0.7s ease-in-out infinite; }
+.trainer-shadow { transform-box: fill-box; transform-origin: center; animation: trainer-shadow 0.7s ease-in-out infinite; }
+.trainer-sparkle path { transform-box: fill-box; transform-origin: center; animation: trainer-sparkle 1.2s ease-in-out infinite; }
+.trainer-sparkle path:nth-child(2) { animation-delay: 0.4s; }
+.trainer-sparkle path:nth-child(3) { animation-delay: 0.8s; }
+@media (prefers-reduced-motion: reduce) {
+  .celebrate-fade, .celebrate-pop, .trainer-body, .trainer-arms, .trainer-shadow, .trainer-sparkle path { animation: none; }
+}

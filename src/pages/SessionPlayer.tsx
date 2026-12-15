@@ -40,6 +40,7 @@ import EmomPanel from './player/EmomPanel'
 import EntryRow from './player/EntryRow'
 import ExerciseCard, { HowTo } from './player/ExerciseCard'
 import FinishPanel, { type FinishMeta } from './player/FinishPanel'
+import Celebration from '../components/Celebration'
 import HoldTimer from './player/HoldTimer'
 import RestOverlay, { type RestState } from './player/RestOverlay'
 
@@ -102,6 +103,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   )
 
   const [phase, setPhase] = useState<Phase>('ready')
+  /** 'pending' until the first complete finish, then the overlay shows once per session. */
+  const [celebration, setCelebration] = useState<'pending' | 'showing' | 'done'>('pending')
   const [overrides, setOverrides] = useState<PlanOverrides>(emptyOverrides)
   const [applied, setApplied] = useState<Set<string>>(new Set())
   const [sessionBell, setSessionBell] = useState(athlete.current_bell_lb)
@@ -339,6 +342,11 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   const mainSteps = steps.filter((s) => s.section === 'main')
   const completed = mainSteps.length > 0 && mainSteps.every(stepDone)
 
+  // Celebrate once, the first time a fully completed workout reaches the finish screen.
+  useEffect(() => {
+    if (phase === 'finish' && completed && celebration === 'pending') setCelebration('showing')
+  }, [phase, completed, celebration])
+
   const save = async (meta: FinishMeta) => {
     if (!membership || startedAt === null) return
     setSaving(true)
@@ -517,6 +525,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   if (phase === 'finish') {
     return (
       <main className="mx-auto flex max-w-xl flex-col gap-4 p-4 pb-10">
+        {celebration === 'showing' && <Celebration name={athlete.name} kidMode={kidMode} onClose={() => setCelebration('done')} />}
         <RecordsCard athleteId={athlete.id} logs={setLogRows} kidMode={kidMode} />
         <FinishPanel
           workout={workout}
