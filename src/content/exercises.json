@@ -3,6 +3,7 @@
     "id": "kb_deadlift",
     "name": "Kettlebell deadlift",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -32,6 +33,7 @@
     "id": "goblet_squat",
     "name": "Goblet squat",
     "category": "squat",
+    "muscle": "quads",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -87,6 +89,7 @@
     "id": "two_hand_swing",
     "name": "Two-hand swing",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -118,6 +121,7 @@
     "id": "one_arm_swing",
     "name": "One-arm swing",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -145,6 +149,7 @@
     "id": "single_arm_press",
     "name": "Single-arm press",
     "category": "press",
+    "muscle": "shoulders",
     "bellUpReps": 12,
     "equipment": ["kettlebell"],
     "kidSafe": true,
@@ -173,6 +178,7 @@
     "id": "single_arm_row",
     "name": "Single-arm row",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -200,6 +206,7 @@
     "id": "windmill",
     "name": "Kettlebell windmill",
     "category": "mobility",
+    "muscle": "core",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -227,6 +234,7 @@
     "id": "chin_up",
     "name": "Chin-up",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["pullup_bar"],
     "kidSafe": false,
     "steps": [
@@ -277,6 +285,7 @@
     "id": "dip",
     "name": "Dip",
     "category": "push",
+    "muscle": "chest",
     "equipment": ["dip_bars"],
     "kidSafe": false,
     "steps": [
@@ -303,6 +312,7 @@
     "id": "bench_dip",
     "name": "Bench dip",
     "category": "push",
+    "muscle": "chest",
     "equipment": ["bench"],
     "kidSafe": false,
     "steps": [
@@ -328,6 +338,7 @@
     "id": "push_up",
     "name": "Push-up",
     "category": "push",
+    "muscle": "chest",
     "equipment": [],
     "kidSafe": true,
     "steps": [
@@ -355,6 +366,7 @@
     "id": "kb_overhead_squat",
     "name": "Kettlebell overhead squat",
     "category": "squat",
+    "muscle": "quads",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -382,6 +394,7 @@
     "id": "turkish_get_up",
     "name": "Turkish get-up",
     "category": "full body",
+    "muscle": "shoulders",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -436,6 +449,7 @@
     "id": "hip_bridge",
     "name": "Hip bridge",
     "category": "mobility",
+    "muscle": "glutes_hams",
     "equipment": [],
     "kidSafe": true,
     "steps": [
@@ -460,6 +474,7 @@
     "id": "suitcase_carry",
     "name": "Suitcase carry",
     "category": "carry",
+    "muscle": "core",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -486,6 +501,7 @@
     "id": "plank",
     "name": "Plank",
     "category": "core",
+    "muscle": "core",
     "equipment": [],
     "kidSafe": true,
     "steps": [
@@ -605,6 +621,7 @@
     "id": "bodyweight_squat",
     "name": "Bodyweight squat",
     "category": "squat",
+    "muscle": "quads",
     "equipment": [],
     "kidSafe": true,
     "steps": [
@@ -631,6 +648,7 @@
     "id": "kb_clean_and_press",
     "name": "Clean and press",
     "category": "press",
+    "muscle": "shoulders",
     "bellUpReps": 12,
     "equipment": ["kettlebell"],
     "kidSafe": false,
@@ -659,6 +677,7 @@
     "id": "renegade_row",
     "name": "Renegade row",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -686,6 +705,7 @@
     "id": "goblet_reverse_lunge",
     "name": "Goblet reverse lunge",
     "category": "lunge",
+    "muscle": "quads",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -713,6 +733,7 @@
     "id": "single_leg_deadlift",
     "name": "Single-leg deadlift",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -740,6 +761,7 @@
     "id": "kb_high_pull",
     "name": "Kettlebell high pull",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -767,6 +789,7 @@
     "id": "bulgarian_split_squat",
     "name": "Bulgarian split squat",
     "category": "squat",
+    "muscle": "quads",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -794,6 +817,7 @@
     "id": "kb_floor_press",
     "name": "Single-arm floor press",
     "category": "push",
+    "muscle": "chest",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -821,6 +845,7 @@
     "id": "table_row",
     "name": "Inverted row (rings or table)",
     "category": "pull",
+    "muscle": "back",
     "equipment": [],
     "kidSafe": false,
     "steps": [
@@ -848,6 +873,7 @@
     "id": "pike_push_up",
     "name": "Pike push-up",
     "category": "push",
+    "muscle": "shoulders",
     "equipment": [],
     "kidSafe": false,
     "steps": [
@@ -874,6 +900,7 @@
     "id": "feet_elevated_push_up",
     "name": "Feet-elevated push-up",
     "category": "push",
+    "muscle": "chest",
     "equipment": [],
     "kidSafe": false,
     "steps": [
@@ -901,6 +928,7 @@
     "id": "cossack_squat",
     "name": "Cossack squat",
     "category": "squat",
+    "muscle": "quads",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -928,6 +956,7 @@
     "id": "single_leg_hip_bridge",
     "name": "Single-leg hip bridge",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": false,
     "steps": [
@@ -955,6 +984,7 @@
     "id": "kickstand_deadlift",
     "name": "Kickstand deadlift",
     "category": "hinge",
+    "muscle": "glutes_hams",
     "equipment": ["kettlebell"],
     "kidSafe": true,
     "steps": [
@@ -983,6 +1013,7 @@
     "id": "chin_up_negative",
     "name": "Chin-up negative",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["pullup_bar"],
     "kidSafe": false,
     "steps": [
@@ -1009,6 +1040,7 @@
     "id": "scap_pull",
     "name": "Scap pull",
     "category": "pull",
+    "muscle": "back",
     "equipment": ["pullup_bar"],
     "kidSafe": false,
     "steps": [
@@ -1034,6 +1066,7 @@
     "id": "ring_face_pull",
     "name": "Ring face pull",
     "category": "pull",
+    "muscle": "shoulders",
     "equipment": ["pullup_bar"],
     "kidSafe": false,
     "steps": [
@@ -1060,6 +1093,7 @@
     "id": "hanging_knee_raise",
     "name": "Hanging knee raise",
     "category": "core",
+    "muscle": "core",
     "equipment": ["pullup_bar"],
     "kidSafe": false,
     "steps": [
@@ -1085,6 +1119,7 @@
     "id": "dead_bug",
     "name": "Dead bug",
     "category": "core",
+    "muscle": "core",
     "equipment": [],
     "kidSafe": true,
     "steps": [

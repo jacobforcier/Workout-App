@@ -1,9 +1,13 @@
 export type Equipment = 'kettlebell' | 'pullup_bar' | 'dip_bars' | 'bench'
 
+export type Muscle = 'back' | 'shoulders' | 'chest' | 'quads' | 'glutes_hams' | 'core'
+
 export interface Exercise {
   id: string
   name: string
   category: string
+  /** Main muscle worked, for the sets-by-muscle map. Absent for mobility, grip and cardio. */
+  muscle?: Muscle
   equipment: Equipment[]
   kidSafe: boolean
   steps: string[]

@@ -12,6 +12,7 @@ import type {
   MealStatus,
   NutritionTargets,
   Recipe,
+  SessionAnalysis,
   SessionRow,
   SessionWithLogs,
   SetLogInput,
@@ -187,6 +188,22 @@ export async function saveSession(session: NewSession, logs: SetLogInput[]): Pro
 
 export async function deleteSession(id: string): Promise<void> {
   await run(() => supabase.from('sessions').delete().eq('id', id))
+}
+
+// --- Workout analysis (heart rate) -----------------------------------------
+
+export async function listSessionAnalysis(sessionIds: string[]): Promise<SessionAnalysis[]> {
+  if (sessionIds.length === 0) return []
+  return run(() => supabase.from('session_analysis').select('*').in('session_id', sessionIds))
+}
+
+/** Adds or replaces a session's heart rate. Any written read is left alone. */
+export async function saveHeartRate(input: Omit<SessionAnalysis, 'coach_read'>): Promise<void> {
+  await run(() => supabase.from('session_analysis').upsert({ ...input, updated_at: new Date().toISOString() }, { onConflict: 'session_id' }))
+}
+
+export async function setHrZones(athleteId: string, zones: number[]): Promise<void> {
+  await run(() => supabase.from('athletes').update({ hr_zones: zones }).eq('id', athleteId).select().single())
 }
 
 // --- Benchmarks & body metrics -------------------------------------------

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import '@fontsource-variable/archivo/wght.css'
 import Badges from '../components/Badges'
 import { ChartCard, TrendLine, WeeklyBars } from '../components/Charts'
 import { Button, Card, ErrorBox, Field, inputClass, PageTitle, Spinner } from '../components/ui'
@@ -12,9 +13,17 @@ import { weeklyStreak } from '../lib/schedule'
 import { athleteStats } from '../lib/stats'
 import type { Athlete } from '../lib/types'
 import { useApp } from '../state/AppContext'
+import StrengthTab from './progress/StrengthTab'
+import WorkoutTab from './progress/WorkoutTab'
 
 const WEEKS = 12
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+const TABS = [
+  { id: 'workout', label: 'Workout' },
+  { id: 'strength', label: 'Strength' },
+  { id: 'overview', label: 'Overview' },
+] as const
 
 export default function Progress() {
   const { activeAthlete, athletesLoading } = useApp()
@@ -39,6 +48,8 @@ export default function Progress() {
 function ProgressFor({ athlete }: { athlete: Athlete }) {
   const { kidMode } = useApp()
   const todayDate = today()
+  const [params, setParams] = useSearchParams()
+  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'workout'
   const sessionsQ = useAsync(() => listSessionsWithLogs(athlete.id), [athlete.id])
   const benchQ = useAsync(() => listBenchmarks(athlete.id), [athlete.id])
   const bodyQ = useAsync(() => (athlete.kind === 'adult' ? listBodyMetrics(athlete.id) : Promise.resolve([])), [athlete.id, athlete.kind])
@@ -60,12 +71,30 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle sub={athlete.name}>Progress</PageTitle>
+      <nav aria-label="Progress views" className="flex gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={tab === t.id ? 'page' : undefined}
+            onClick={() => setParams({ tab: t.id }, { replace: true })}
+            className={`min-h-11 flex-1 rounded-xl font-semibold ${tab === t.id ? 'bg-slate-950 text-white dark:bg-chalk dark:text-slate-950' : 'text-slate-700 dark:text-slate-300'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
 
       {sessionsQ.error && <ErrorBox error={sessionsQ.error} onRetry={sessionsQ.reload} title="Couldn't load sessions" />}
       {sessionsQ.loading && !derived && <Spinner />}
 
-      {derived && (
+      {sessions && tab === 'workout' && (
+        <WorkoutTab athlete={athlete} sessions={sessions} selectedId={params.get('session')} onSelect={(id) => setParams({ tab: 'workout', session: id }, { replace: true })} />
+      )}
+      {sessions && tab === 'strength' && <StrengthTab athlete={athlete} sessions={sessions} />}
+
+      {tab === 'overview' && <PageTitle sub={athlete.name}>Overview</PageTitle>}
+      {tab === 'overview' && derived && (
         <>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Weeks in a row" value={`🔥 ${derived.weeks}`} />
@@ -122,16 +151,17 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
         </>
       )}
 
-      <BenchmarksSection athlete={athlete} q={benchQ} />
+      {tab === 'overview' && <BenchmarksSection athlete={athlete} q={benchQ} />}
 
-      {athlete.kind === 'adult' && <BodySection athlete={athlete} q={bodyQ} />}
+      {tab === 'overview' && athlete.kind === 'adult' && <BodySection athlete={athlete} q={bodyQ} />}
 
-      {derived && derived.recent.length > 0 && (
+      {tab === 'overview' && derived && derived.recent.length > 0 && (
         <Card>
           <h2 className="mb-2 text-lg font-extrabold">Recent sessions</h2>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {derived.recent.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-2 py-2">
+              <li key={s.id}>
+                <Link to={`/progress?tab=workout&session=${s.id}`} className="flex items-center justify-between gap-2 py-2">
                 <span>
                   <span className="block font-semibold">{workoutName(s.workout_id)}</span>
                   <span className="text-sm text-slate-600 dark:text-slate-400">
@@ -141,6 +171,7 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
                   </span>
                 </span>
                 {s.rpe !== null && <span className="tabular text-sm font-bold">RPE {s.rpe}</span>}
+                </Link>
               </li>
             ))}
           </ul>

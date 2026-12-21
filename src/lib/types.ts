@@ -39,10 +39,12 @@ export interface Athlete {
   on_leaderboard: boolean
   /** Share the change in weight, waist and body fat (never the raw numbers) on the leaderboard. */
   share_body_trend: boolean
+  /** Lowest bpm of heart-rate zones 2, 3, 4 and 5. null = not set. */
+  hr_zones: number[] | null
   created_at: string
 }
 
-export type AthleteInput = Omit<Athlete, 'id' | 'household_id' | 'created_at' | 'user_id'>
+export type AthleteInput = Omit<Athlete, 'id' | 'household_id' | 'created_at' | 'user_id' | 'hr_zones'>
 
 export interface SessionRow {
   id: string
@@ -78,6 +80,18 @@ export type SetLogInput = Omit<SetLog, 'id' | 'session_id'>
 
 export interface SessionWithLogs extends SessionRow {
   set_logs: SetLog[]
+}
+
+/** Heart rate and a written read for one session. Only the athlete's own login can see it. */
+export interface SessionAnalysis {
+  session_id: string
+  athlete_id: string
+  /** [seconds from start, bpm] pairs. */
+  hr_samples: [number, number][] | null
+  hr_avg: number | null
+  hr_peak: number | null
+  calories: number | null
+  coach_read: string | null
 }
 
 export interface Benchmark {

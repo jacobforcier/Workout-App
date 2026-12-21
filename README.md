@@ -5,7 +5,7 @@ A mobile-first web app that lets one household follow kettlebell workouts, get g
 - **Today** shows the suggested workout from the weekly rotation, your streak, and progression suggestions. You can swap to any other workout.
 - **Session player** walks through the warm-up and main work step by step. It has a rest timer, an EMOM interval timer that beeps each minute, and big tap targets for logging reps and weight. It keeps the screen awake while you train.
 - **Library** has every workout and exercise with steps, form cues, and common mistakes. You can filter it to kid-safe content.
-- **Progress** shows your streak, a calendar heatmap, sessions and swings per week, benchmark trends, bell history, and bodyweight and waist.
+- **Progress** opens on a **Workout** view (what changed since last time, plus heart rate and time in zones from a `.tcx` file) and a **Strength** view (rep trends per lift, sets by muscle, first vs. latest). **Overview** shows your streak, a calendar heatmap, sessions and swings per week, benchmark trends, bell history, and bodyweight and waist.
 - **Family** is where you add and edit athletes, bells, and equipment, and invite the second adult.
 - **Kid mode** turns on automatically when a kid profile is active. It uses larger buttons, simpler copy, and only kid-safe content, shows badges, and reminds kids that an adult should supervise.
 
@@ -47,6 +47,7 @@ The SQL lives in `supabase/migrations/`:
 | `20260928000100_household_bootstrap.sql` | `ensure_household()`, which creates the household on first sign-up or claims an invite |
 | `20260928000200_lock_down_function_grants.sql` | Removes the default `anon` permission to run these functions |
 | `20260928000300_athlete_custom_rotation.sql` | Adds an optional per-athlete weekly plan (`athletes.custom_rotation`) |
+| `20261221000000_session_analysis.sql` | Private heart rate and written read per session (`session_analysis`), and `athletes.hr_zones` |
 
 You can run them in either of two ways.
 
