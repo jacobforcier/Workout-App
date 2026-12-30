@@ -24,6 +24,12 @@ Workout and exercise content is versioned in the repo as JSON:
 
 Each exercise can link to one tutorial video (`videoUrl`, `videoTitle`). The app opens it in YouTube, so a workout in progress stays put. Links were chosen from search results and checked by hand. To change one, edit the exercise's `videoUrl` (a `https://www.youtube.com/watch?v=…` or `https://www.youtube.com/shorts/…` link) and `videoTitle`.
 
+Each exercise except `walk` also has an interactive 3D demo in `public/demo3d/`. It opens over the current screen, so a workout keeps running behind it.
+
+- `moves.js` has each exercise's poses, cues, and common mistakes, keyed by exercise ID.
+- `figure.js` is the 3D figure, `app.js` is the page, and `three.min.js` is three.js r160 (MIT license).
+- An exercise without a demo must be listed in `NO_DEMO` in `src/content/demos.ts`. `npm test` checks this.
+
 Edit those files and push. `npm test` checks that every referenced exercise exists and that kid-safe workouts only use kid-safe exercises.
 
 ---
