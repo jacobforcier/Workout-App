@@ -166,7 +166,7 @@ export interface Lift {
   nextBell: number | null
 }
 
-const LIFT_CATEGORIES = ['press', 'push', 'pull', 'squat', 'hinge', 'lunge', 'core', 'carry', 'grip', 'full body']
+const LIFT_CATEGORIES = ['press', 'push', 'pull', 'squat', 'hinge', 'lunge', 'core', 'carry', 'grip', 'calves', 'full body']
 
 /** Every lift with main-work sets, most often trained first. `sessions` oldest first. */
 export function lifts(sessions: SessionWithLogs[], bells: number[]): Lift[] {

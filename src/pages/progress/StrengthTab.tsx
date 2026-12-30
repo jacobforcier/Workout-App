@@ -55,7 +55,7 @@ export default function StrengthTab({ athlete, sessions }: { athlete: Athlete; s
       )}
 
       {chin && (
-        <ReadCard title="Road to a chin-up">
+        <ReadCard title="Pull-ups and chin-ups">
           <p className="leading-relaxed">{chin}</p>
         </ReadCard>
       )}
@@ -173,9 +173,14 @@ function chinUpNote(all: Lift[]): string | null {
     const [a, b] = [Math.round(p[0].value), Math.round(p.at(-1)!.value)]
     return a === b ? `${label} are at ${b}${unit} per set.` : `${label} went from ${a}${unit} per set to ${b}${unit}.`
   }
-  const neg = change('chin_up_negative', 'Negatives', '')
-  if (!neg) return null
-  return [neg, change('dead_hang', 'Hangs', ' seconds')].filter(Boolean).join(' ')
+  const pulls = [
+    change('pull_up', 'Pull-ups', ''),
+    change('chin_up', 'Chin-ups', ''),
+    change('pull_up_negative', 'Pull-up negatives', ''),
+    change('chin_up_negative', 'Chin-up negatives', ''),
+  ].filter(Boolean)
+  if (pulls.length === 0) return null
+  return [...pulls, change('dead_hang', 'Hangs', ' seconds')].filter(Boolean).join(' ')
 }
 
 function ThenNow({ all }: { all: Lift[] }) {

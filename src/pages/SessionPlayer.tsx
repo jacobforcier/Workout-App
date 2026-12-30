@@ -4,7 +4,7 @@ import Badges from '../components/Badges'
 import Suggestions from '../components/Suggestions'
 import VideoLink from '../components/VideoLink'
 import { Button, Card, ErrorBox, PageTitle, Pill, Spinner, Stepper, SuperviseBanner } from '../components/ui'
-import { exerciseName, getWorkout, isLoaded, isWarmupOnly, workoutName, type Workout } from '../content'
+import { exerciseName, getWorkout, isLoaded, isWarmupOnly, usesTwoBells, workoutName, type Workout } from '../content'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../hooks/useNow'
 import { useWakeLock } from '../hooks/useWakeLock'
@@ -19,8 +19,10 @@ import {
   defaultExerciseFor,
   emptyOverrides,
   exerciseOptions,
+  prefillReps,
   stepEntries,
   targetText,
+  weightOptions,
   type ChecklistStep,
   type EmomStep,
   type Entry,
@@ -167,8 +169,12 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
     [recentAny.data, lastSession],
   )
   const defaultBellFor = useCallback(
-    (exId: string, section: 'warmup' | 'main' = 'main') => bellForExercise(exId, sessionBell, bellByExercise, refFor(exId, section)),
-    [sessionBell, bellByExercise, refFor],
+    (exId: string, section: 'warmup' | 'main' = 'main') => {
+      // A two-bell lift with no history starts with the two heaviest bells.
+      const start = usesTwoBells(exId) ? weightOptions(exId, athlete.available_bells_lb).at(-1) ?? sessionBell : sessionBell
+      return bellForExercise(exId, start, bellByExercise, refFor(exId, section))
+    },
+    [sessionBell, bellByExercise, refFor, athlete.available_bells_lb],
   )
   const logFor = useCallback(
     (e: Entry): EntryLog => {
@@ -184,7 +190,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         ? base
         : {
             ...base,
-            reps: e.item.reps !== undefined && last.reps !== null ? last.reps : base.reps,
+            reps: e.item.reps !== undefined && last.reps !== null ? prefillReps(e.item, last.reps) : base.reps,
             seconds: e.item.seconds !== undefined && last.seconds !== null ? last.seconds : base.seconds,
           }
       // Reps picked on the start screen win, and count as edited (they're the athlete's own numbers).
@@ -326,7 +332,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
       setBells(loadedMainExercises(sg.unitKey).map((id) => [id, to]))
     } else if (sg.kind === 'step_back' && sg.to) {
       // Each lift in scope drops one bell from its own default.
-      setBells(loadedMainExercises(sg.unitKey).map((id) => {
+      setBells(loadedMainExercises(sg.unitKey).filter((id) => !usesTwoBells(id)).map((id) => {
         const cur = defaultBellFor(id)
         return [id, previousBell(cur, athlete.available_bells_lb) ?? cur]
       }))
@@ -466,7 +472,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           onChange={(id, bell) => setBells([[id, bell]])}
           onAll={(bell) => {
             setSessionBell(bell)
-            setBells(loadedMainExercises().map((id) => [id, bell]))
+            setBells(loadedMainExercises().filter((id) => !usesTwoBells(id)).map((id) => [id, bell]))
           }}
         />
 
@@ -616,7 +622,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
                     log={logFor(e)}
                     exerciseId={exId}
                     options={exerciseOptions(e.item.exerciseId, kidMode)}
-                    bells={bells}
+                    bells={weightOptions(exId, bells)}
                     lastTime={lastTimeFor(exId)}
                     kidMode={kidMode}
                     onChange={(p) => updateEntry(e, p)}
@@ -669,7 +675,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
                   {isLoaded(exId) && (
                     <div>
                       <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Weight</span>
-                      <BellPicker bells={bells} value={log.weight ?? 0} onChange={(v) => updateEntry(e, { weight: v === 0 ? null : v })} allowNone />
+                      <BellPicker bells={weightOptions(exId, bells)} value={log.weight ?? 0} onChange={(v) => updateEntry(e, { weight: v === 0 ? null : v })} allowNone />
                     </div>
                   )}
                   {remainingSets.length >= 2 && (
@@ -955,11 +961,11 @@ function BellsCard({
                   value={l.bell}
                   onChange={(e) => onChange(l.id, Number(e.target.value))}
                 >
-                  {[...new Set([...bells, l.bell])]
+                  {[...new Set([...weightOptions(l.id, bells), l.bell])]
                     .sort((a, b) => a - b)
                     .map((b) => (
                       <option key={b} value={b}>
-                        {b} lb
+                        {b} lb{usesTwoBells(l.id) ? ' total' : ''}
                       </option>
                     ))}
                 </select>

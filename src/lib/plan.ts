@@ -1,4 +1,5 @@
-import { getExercise, isLoaded, type Equipment, type Workout, type WorkoutBlock, type WorkoutItem } from '../content'
+import { getExercise, isLoaded, usesTwoBells, type Equipment, type Workout, type WorkoutBlock, type WorkoutItem } from '../content'
+import { pairWeights } from './progression'
 import type { SetLogInput } from './types'
 
 /**
@@ -272,6 +273,17 @@ export function bellForExercise(
     if (used.length > 0) return Math.max(...used)
   }
   return sessionBell
+}
+
+/** Weights an exercise can be done at: single bells, or pairs for two-bell lifts. */
+export function weightOptions(exerciseId: string, bells: number[]): number[] {
+  const pairs = usesTwoBells(exerciseId) ? pairWeights(bells) : []
+  return pairs.length ? pairs : bells
+}
+
+/** Reps to pre-fill from last time, kept at or under the top of the item's range. */
+export function prefillReps(item: WorkoutItem, lastReps: number): number {
+  return item.maxReps !== undefined ? Math.min(lastReps, item.maxReps) : lastReps
 }
 
 export function defaultEntryLog(e: Entry, exerciseId: string, bell: number): EntryLog {

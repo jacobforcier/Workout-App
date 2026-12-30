@@ -6,7 +6,7 @@ export interface Exercise {
   id: string
   name: string
   category: string
-  /** Main muscle worked, for the sets-by-muscle map. Absent for mobility, grip and cardio. */
+  /** Main muscle worked, for the sets-by-muscle map. Absent for calves, mobility, grip and cardio. */
   muscle?: Muscle
   equipment: Equipment[]
   kidSafe: boolean
@@ -19,6 +19,8 @@ export interface Exercise {
   substitutions: string[]
   /** Reps needed on every set (3 sets) before moving to the next bell. Defaults to 8. */
   bellUpReps?: number
+  /** Uses two bells at once (one per hand). Logged as their combined weight. */
+  twoBells?: boolean
 }
 
 export interface RestGuidance {
@@ -36,6 +38,8 @@ export interface WorkoutItem {
   /** Most sets the progression logic will suggest. Defaults to `sets`. */
   maxSets?: number
   reps?: number
+  /** Top of the rep range. Reps pre-filled from last time never go above it. */
+  maxReps?: number
   seconds?: number
   /** What `reps` counts. Defaults to reps. */
   unit?: 'reps' | 'steps'

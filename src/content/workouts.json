@@ -503,7 +503,7 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "pull_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
         ]
@@ -581,7 +581,7 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "pull_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
         ]
@@ -657,9 +657,318 @@
         "requires": "pullup_bar",
         "restBetweenRounds": { "seconds": 90, "guidance": "Rest about 90 s between rounds. Grip is the limit; stop a set before you drop off the bar." },
         "items": [
-          { "exerciseId": "chin_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
+          { "exerciseId": "pull_up_negative", "reps": 4, "perSide": false, "note": "Lower over about 5 seconds. Build to 5 reps, then 8-second lowers." },
           { "exerciseId": "scap_pull", "reps": 8, "perSide": false },
           { "exerciseId": "dead_hang", "seconds": 20, "perSide": false, "note": "Work up to 30 s, then 60 s." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strength_a_30",
+    "name": "Strength A · 30 min",
+    "summary": "Pull-ups and presses, two-bell front squats and rows, then single-leg deadlifts, push-ups, and face pulls.",
+    "level": "intermediate",
+    "estimatedMinutes": 30,
+    "recommendedFrequency": "Monday",
+    "kidSafe": false,
+    "notes": [
+      "Do each group's exercises back to back, then rest 60 seconds.",
+      "Left side first, then match those reps on the right.",
+      "Stop each set with 1–2 good reps left. At the top of the rep range, slow the lowering before adding reps.",
+      "Pull-ups and chin-ups: full hang, no kick, stop when a rep slows to a grind. Can't get 2? Do 1, plus 1 slow negative.",
+      "If your lower back pulls, end the set and skip the rest of that exercise."
+    ],
+    "warmup": [
+      {
+        "title": "Warm-up",
+        "format": "circuit",
+        "rounds": 1,
+        "items": [
+          { "exerciseId": "halo", "reps": 10, "perSide": true, "sideNames": [ "Clockwise", "Counter-clockwise" ] },
+          { "exerciseId": "goblet_squat", "reps": 10, "perSide": false, "note": "Light bell (35 lb), easy pace." }
+        ]
+      }
+    ],
+    "main": [
+      {
+        "title": "Pull-up + press",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "pull_up", "reps": 2, "perSide": false, "requires": "pullup_bar", "note": "Clean reps from a full hang." },
+          { "exerciseId": "single_arm_press", "reps": 8, "maxReps": 12, "perSide": true, "note": "8–12 reps per side." }
+        ]
+      },
+      {
+        "title": "Two-bell squat + row",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "two_bell_front_squat", "reps": 8, "maxReps": 12, "perSide": false, "note": "8–12 reps. First time, do 2 rounds. Switch which side holds the heavier bell each round." },
+          { "exerciseId": "single_arm_row", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side. Hold 2 seconds at the top." }
+        ]
+      },
+      {
+        "title": "Deadlift + push-up + face pull",
+        "format": "circuit",
+        "rounds": 2,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "single_leg_deadlift", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side, hips square. If a hip opens up or your back pulls, stop and use a kickstand." },
+          { "exerciseId": "push_up", "reps": 15, "maxReps": 20, "perSide": false, "note": "15–20 reps." },
+          { "exerciseId": "ring_face_pull", "reps": 12, "maxReps": 12, "perSide": false, "requires": "pullup_bar", "note": "Light and slow. Squeeze for a second at the end." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strength_b_30",
+    "name": "Strength B · 30 min",
+    "summary": "Chin-ups and slow floor presses, split squats and rows, then leg curls, knee raises, and calves. No overhead pressing.",
+    "level": "intermediate",
+    "estimatedMinutes": 30,
+    "recommendedFrequency": "Wednesday",
+    "kidSafe": false,
+    "notes": [
+      "Do each group's exercises back to back, then rest 60 seconds.",
+      "Left side first, then match those reps on the right.",
+      "Stop each set with 1–2 good reps left. At the top of the rep range, slow the lowering before adding reps.",
+      "Pull-ups and chin-ups: full hang, no kick, stop when a rep slows to a grind. Can't get 2? Do 1, plus 1 slow negative.",
+      "If your lower back pulls, end the set and skip the rest of that exercise."
+    ],
+    "warmup": [
+      {
+        "title": "Warm-up",
+        "format": "circuit",
+        "rounds": 1,
+        "items": [
+          { "exerciseId": "halo", "reps": 10, "perSide": true, "sideNames": [ "Clockwise", "Counter-clockwise" ] },
+          { "exerciseId": "goblet_squat", "reps": 10, "perSide": false, "note": "Light bell (35 lb), easy pace." }
+        ]
+      }
+    ],
+    "main": [
+      {
+        "title": "Chin-up + floor press",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "chin_up", "reps": 2, "perSide": false, "requires": "pullup_bar", "note": "Palms facing you. Clean reps from a full hang." },
+          { "exerciseId": "chin_up_negative", "reps": 1, "perSide": false, "requires": "pullup_bar", "note": "One slow lower, 5 seconds or more." },
+          { "exerciseId": "kb_floor_press", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side. 3 seconds down." }
+        ]
+      },
+      {
+        "title": "Split squat + row",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "bulgarian_split_squat", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side. 3 seconds down." },
+          { "exerciseId": "table_row", "reps": 10, "maxReps": 12, "perSide": false, "note": "10–12 reps on the rings." }
+        ]
+      },
+      {
+        "title": "Leg curl + knee raise + calves",
+        "format": "circuit",
+        "rounds": 2,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "sliding_leg_curl", "reps": 6, "maxReps": 10, "perSide": false, "note": "6–10 reps. Start with the lowering part only." },
+          { "exerciseId": "hanging_knee_raise", "reps": 10, "maxReps": 12, "perSide": false, "requires": "pullup_bar", "note": "10–12 reps, no swinging." },
+          { "exerciseId": "single_leg_calf_raise", "reps": 12, "maxReps": 15, "perSide": true, "note": "12–15 reps per side." }
+        ]
+      },
+      {
+        "title": "Suitcase carry",
+        "format": "sets",
+        "items": [
+          { "exerciseId": "suitcase_carry", "sets": 1, "reps": 60, "perSide": true, "note": "About 60 steps per side. Skip it if you're at 30 minutes.", "unit": "steps" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strength_c_30",
+    "name": "Strength C · 30 min",
+    "summary": "Pull-ups and slow presses, reverse lunges and paused rows, then Cossack squats, push-ups, and face pulls.",
+    "level": "intermediate",
+    "estimatedMinutes": 30,
+    "recommendedFrequency": "Friday",
+    "kidSafe": false,
+    "notes": [
+      "Do each group's exercises back to back, then rest 60 seconds.",
+      "Left side first, then match those reps on the right.",
+      "Stop each set with 1–2 good reps left. At the top of the rep range, slow the lowering before adding reps.",
+      "Pull-ups and chin-ups: full hang, no kick, stop when a rep slows to a grind. Can't get 2? Do 1, plus 1 slow negative.",
+      "If your lower back pulls, end the set and skip the rest of that exercise."
+    ],
+    "warmup": [
+      {
+        "title": "Warm-up",
+        "format": "circuit",
+        "rounds": 1,
+        "items": [
+          { "exerciseId": "halo", "reps": 10, "perSide": true, "sideNames": [ "Clockwise", "Counter-clockwise" ] },
+          { "exerciseId": "goblet_squat", "reps": 10, "perSide": false, "note": "Light bell (35 lb), easy pace." }
+        ]
+      }
+    ],
+    "main": [
+      {
+        "title": "Pull-up + slow press",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "pull_up", "reps": 2, "perSide": false, "requires": "pullup_bar", "note": "Clean reps from a full hang." },
+          { "exerciseId": "single_arm_press", "reps": 8, "maxReps": 10, "perSide": true, "note": "8–10 reps per side. 3 seconds down." }
+        ]
+      },
+      {
+        "title": "Reverse lunge + paused row",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "goblet_reverse_lunge", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side. Bell at your chest." },
+          { "exerciseId": "single_arm_row", "reps": 10, "maxReps": 12, "perSide": true, "note": "10–12 reps per side. Hold 2 seconds at the top." }
+        ]
+      },
+      {
+        "title": "Cossack squat + push-up + face pull",
+        "format": "circuit",
+        "rounds": 2,
+        "restBetweenRounds": {
+          "seconds": 60,
+          "guidance": "Rest 60 s after each round."
+        },
+        "items": [
+          { "exerciseId": "cossack_squat", "reps": 8, "maxReps": 10, "perSide": true, "note": "8–10 reps per side." },
+          { "exerciseId": "feet_elevated_push_up", "reps": 15, "maxReps": 20, "perSide": false, "note": "15–20 reps." },
+          { "exerciseId": "ring_face_pull", "reps": 12, "maxReps": 12, "perSide": false, "requires": "pullup_bar", "note": "Light and slow. Squeeze for a second at the end." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "circuit_short",
+    "name": "Short circuit",
+    "summary": "One-arm swings, renegade rows, and windmills, then calf raises. No overhead pressing.",
+    "level": "intermediate",
+    "estimatedMinutes": 30,
+    "recommendedFrequency": "Tuesday",
+    "kidSafe": false,
+    "notes": [
+      "Move from exercise to exercise without resting; rest only between rounds.",
+      "30-minute cap: if time runs out, stop after round 2.",
+      "Start each one-sided exercise with your weaker side, then match the reps on the other side.",
+      "Windmills stay at 5–6 slow reps. If your lower back pulls, skip them for the week."
+    ],
+    "warmup": [
+      {
+        "title": "Warm-up",
+        "format": "circuit",
+        "rounds": 1,
+        "items": [
+          { "exerciseId": "bodyweight_squat", "reps": 20, "perSide": false },
+          { "exerciseId": "push_up", "reps": 20, "perSide": false }
+        ]
+      }
+    ],
+    "main": [
+      {
+        "title": "Circuit",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 90,
+          "minSeconds": 60,
+          "guidance": "Rest 60–90 s between rounds."
+        },
+        "items": [
+          { "exerciseId": "one_arm_swing", "reps": 15, "maxReps": 15, "perSide": true },
+          { "exerciseId": "renegade_row", "reps": 10, "maxReps": 10, "perSide": true },
+          { "exerciseId": "windmill", "reps": 5, "maxReps": 6, "perSide": true, "note": "5–6 slow reps per side." }
+        ]
+      },
+      {
+        "title": "Calf raise",
+        "format": "sets",
+        "items": [
+          { "exerciseId": "single_leg_calf_raise", "reps": 12, "maxReps": 15, "perSide": true, "sets": 2, "rest": { "seconds": 30, "guidance": "Rest 30 s between sets." }, "note": "12–15 reps per side." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "circuit_full",
+    "name": "Full circuit",
+    "summary": "The four Rogan moves with fewer windmills: one-arm swings, clean and press, renegade rows, and windmills.",
+    "level": "intermediate",
+    "estimatedMinutes": 30,
+    "recommendedFrequency": "Saturday",
+    "kidSafe": false,
+    "notes": [
+      "Move from exercise to exercise without resting; rest only between rounds.",
+      "30-minute cap: if time runs out, stop after round 2.",
+      "Start each one-sided exercise with your weaker side, then match the reps on the other side.",
+      "Windmills stay at 5–6 slow reps. If your lower back pulls, skip them for the week."
+    ],
+    "warmup": [
+      {
+        "title": "Warm-up",
+        "format": "circuit",
+        "rounds": 1,
+        "items": [
+          { "exerciseId": "bodyweight_squat", "reps": 20, "perSide": false },
+          { "exerciseId": "push_up", "reps": 20, "perSide": false }
+        ]
+      }
+    ],
+    "main": [
+      {
+        "title": "Circuit",
+        "format": "circuit",
+        "rounds": 3,
+        "restBetweenRounds": {
+          "seconds": 90,
+          "minSeconds": 60,
+          "guidance": "Rest 60–90 s between rounds."
+        },
+        "items": [
+          { "exerciseId": "one_arm_swing", "reps": 15, "maxReps": 15, "perSide": true },
+          { "exerciseId": "kb_clean_and_press", "reps": 8, "maxReps": 10, "perSide": true, "note": "8–10 reps per side. Stop when form breaks." },
+          { "exerciseId": "renegade_row", "reps": 10, "maxReps": 10, "perSide": true },
+          { "exerciseId": "windmill", "reps": 5, "maxReps": 6, "perSide": true, "note": "5–6 slow reps per side." }
         ]
       }
     ]

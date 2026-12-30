@@ -1,4 +1,4 @@
-import { exerciseName, getExercise, getWorkout, isLoaded, type RestGuidance, type Workout, type WorkoutItem } from '../content'
+import { exerciseName, getExercise, getWorkout, isLoaded, usesTwoBells, type RestGuidance, type Workout, type WorkoutItem } from '../content'
 
 /**
  * Progression: suggest (never force) an increase when an athlete hits every
@@ -171,6 +171,12 @@ export function nextBell(current: number, available: number[]): number | null {
   return bigger[0] ?? null
 }
 
+/** Every combined weight two different bells can make, lightest first. */
+export function pairWeights(available: number[]): number[] {
+  const bells = [...new Set(available)]
+  return [...new Set(bells.flatMap((a, i) => bells.slice(i + 1).map((b) => a + b)))].sort((a, b) => a - b)
+}
+
 export interface ProgressionInput {
   workout: Workout
   /** Sessions of this workout for this athlete, any order. */
@@ -285,7 +291,9 @@ export function suggestProgressions({ workout, sessions, currentBellLb, availabl
       unitKey: unit.key,
       label: unit.label,
       kind: 'add_reps',
-      message: `${unit.label}: try adding 1 rep to each set.`,
+      message: unit.items.some((i) => i.maxReps !== undefined)
+        ? `${unit.label}: add a rep where you're below the top of the range. At the top, slow the lowering instead.`
+        : `${unit.label}: try adding 1 rep to each set.`,
     })
   }
 
@@ -338,7 +346,7 @@ export function bellUpSuggestions({
   const out: Suggestion[] = []
   const ids = [...new Set(workout.main.flatMap((b) => (b.format === 'emom' ? [] : b.items.filter((i) => i.reps !== undefined && i.unit !== 'steps').map((i) => i.exerciseId))))]
   for (const id of ids) {
-    if (!isLoaded(id)) continue
+    if (!isLoaded(id) || usesTwoBells(id)) continue
     const s = sessions.find((x) => !isWarmupOnly(x.workout_id, id) && x.set_logs.some((l) => l.exercise_id === id))
     if (!s) continue
     const mine = s.set_logs.filter((l) => l.exercise_id === id)

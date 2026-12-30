@@ -42,6 +42,11 @@ export function isLoaded(exerciseId: string): boolean {
   return exerciseById.get(exerciseId)?.equipment.includes('kettlebell') ?? false
 }
 
+/** Exercises done with a bell in each hand; their weight is the two bells combined. */
+export function usesTwoBells(exerciseId: string): boolean {
+  return exerciseById.get(exerciseId)?.twoBells ?? false
+}
+
 export const SWING_EXERCISE_IDS = ['two_hand_swing', 'one_arm_swing']
 
 export interface BenchmarkTest {

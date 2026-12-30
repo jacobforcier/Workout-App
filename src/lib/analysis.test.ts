@@ -68,7 +68,8 @@ describe('strength', () => {
     expect(setsByMuscle(one, '2027-02-21').shoulders).toBe(0)
   })
   it('gives every strength exercise a muscle', () => {
-    const skip = ['mobility', 'grip', 'conditioning']
+    // The body map has no calves region, so calf work is left out like grip.
+    const skip = ['mobility', 'grip', 'conditioning', 'calves']
     expect(exercises.filter((e) => !skip.includes(e.category) && !e.muscle).map((e) => e.id)).toEqual([])
   })
 })
