@@ -149,6 +149,21 @@ export interface MealEntry {
   notes: string | null
 }
 
+export interface Food {
+  id: string
+  household_id: string
+  name: string
+  brand: string | null
+  serving_label: string
+  serving_g: number | null
+  kcal: number
+  protein_g: number
+  fat_g: number | null
+  carbs_g: number | null
+  fiber_g: number | null
+  source: string | null
+}
+
 export type RecipeCategory = 'breakfast' | 'lunch' | 'meal_3' | 'dinner' | 'snack' | 'dessert' | 'other'
 
 export interface RecipeIngredient {

@@ -7,6 +7,7 @@ A mobile-first web app that lets one household follow kettlebell workouts, get g
 - **Library** has every workout and exercise with steps, form cues, and common mistakes. You can filter it to kid-safe content.
 - **Progress** opens on a **Workout** view (what changed since last time, plus heart rate and time in zones from a `.tcx` file) and a **Strength** view (rep trends per lift, sets by muscle, first vs. latest). **Overview** shows your streak, a calendar heatmap, sessions and swings per week, benchmark trends, and bell history. **Body** has weekly average weight, waist, and body fat, and connects Apple Health. **Strength** also has a pull-up tracker.
 - **Family** is where you add and edit athletes, bells, and equipment, and invite the second adult.
+- **Food** shows each day's meals against calorie, protein, and fiber targets. You can add from foods you've had, the food list, or recipes, repeat a meal, enter one by hand, and edit, skip, or delete entries. **Week** averages only complete days: finished, with nothing left planned, and at least half the calorie target logged.
 - **Kid mode** turns on automatically when a kid profile is active. It uses larger buttons, simpler copy, and only kid-safe content, shows badges, and reminds kids that an adult should supervise.
 
 Stack: Vite, React, TypeScript, Tailwind CSS, Supabase (Postgres, Auth, RLS), Recharts, and React Router (`HashRouter`). It is hosted on GitHub Pages.

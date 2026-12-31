@@ -6,6 +6,7 @@ import type {
   AthleteInput,
   Benchmark,
   BodyMetric,
+  Food,
   Household,
   HouseholdInvite,
   HouseholdMember,
@@ -307,8 +308,42 @@ export async function listMealEntries(athleteId: string, day: string): Promise<M
   )
 }
 
-export async function setMealEntryStatus(id: string, status: MealStatus): Promise<void> {
-  await run(() => supabase.from('meal_entries').update({ status }).eq('id', id))
+/** Entries from `from` to `to` (both included), newest day first. */
+export async function listMealEntriesBetween(athleteId: string, from: string, to: string): Promise<MealEntry[]> {
+  return run(() =>
+    supabase
+      .from('meal_entries')
+      .select('*')
+      .eq('athlete_id', athleteId)
+      .gte('eaten_on', from)
+      .lte('eaten_on', to)
+      .order('eaten_on', { ascending: false })
+      .order('position'),
+  )
+}
+
+export async function getMealEntry(id: string): Promise<MealEntry | null> {
+  return run(() => supabase.from('meal_entries').select('*').eq('id', id).maybeSingle())
+}
+
+export async function setMealEntryStatus(ids: string[], status: MealStatus): Promise<void> {
+  await run(() => supabase.from('meal_entries').update({ status }).in('id', ids))
+}
+
+export async function addMealEntries(entries: Omit<MealEntry, 'id'>[]): Promise<void> {
+  await run(() => supabase.from('meal_entries').insert(entries))
+}
+
+export async function updateMealEntry(id: string, patch: Partial<Omit<MealEntry, 'id' | 'athlete_id'>>): Promise<void> {
+  await run(() => supabase.from('meal_entries').update(patch).eq('id', id).select().single())
+}
+
+export async function deleteMealEntry(id: string): Promise<void> {
+  await run(() => supabase.from('meal_entries').delete().eq('id', id))
+}
+
+export async function listFoods(householdId: string): Promise<Food[]> {
+  return run(() => supabase.from('foods').select('*').eq('household_id', householdId).order('name'))
 }
 
 export async function listRecipes(householdId: string): Promise<Recipe[]> {

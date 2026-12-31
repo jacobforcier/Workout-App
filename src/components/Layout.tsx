@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router'
+import { useEffect } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useApp } from '../state/AppContext'
 import AthleteSwitcher from './AthleteSwitcher'
 import { SuperviseBanner } from './ui'
@@ -14,6 +15,11 @@ const tabs: { to: string; label: string; icon: string; adultsOnly?: boolean }[] 
 
 export default function Layout() {
   const { kidMode } = useApp()
+  const { pathname } = useLocation()
+  // A new page starts at the top, even when it was opened from far down a list.
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [pathname])
   const shown = tabs.filter((t) => !(kidMode && t.adultsOnly))
   return (
     <div className="flex min-h-dvh flex-col">

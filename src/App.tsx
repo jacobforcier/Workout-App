@@ -6,6 +6,8 @@ import { isConfigured } from './config'
 import EditSession from './pages/EditSession'
 import ExerciseDetail from './pages/ExerciseDetail'
 import Family from './pages/Family'
+import AddFood from './pages/food/AddFood'
+import EditFood from './pages/food/EditFood'
 import Food from './pages/Food'
 import { RecipeDetail, RecipeList } from './pages/Recipes'
 import Leaderboard from './pages/Leaderboard'
@@ -64,6 +66,8 @@ export default function App() {
           />
           <Route path="progress/edit/:id" element={<EditSession />} />
           <Route path="food" element={<Food />} />
+          <Route path="food/add" element={<AddFood />} />
+          <Route path="food/edit/:id" element={<EditFood />} />
           <Route path="food/recipes" element={<RecipeList />} />
           <Route path="food/recipes/:id" element={<RecipeDetail />} />
           <Route path="board" element={<Leaderboard />} />

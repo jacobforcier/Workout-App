@@ -1,20 +1,21 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Button, Card, ErrorBox, PageTitle, Spinner } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
 import { getNutritionTargets, listMealEntries, setMealEntryStatus } from '../lib/api'
 import { addDays, formatDate, today } from '../lib/dates'
 import { groupBySlot, sumMacros, summarizeDay } from '../lib/nutrition'
-import type { Athlete, MealEntry } from '../lib/types'
+import type { Athlete, MealEntry, MealSlot, MealStatus } from '../lib/types'
 import { useApp } from '../state/AppContext'
+import Bar from './food/Bar'
+import { useOwnAthlete } from './food/useOwnAthlete'
+import WeekView from './food/WeekView'
 
 export default function Food() {
-  const { session, athletes, athletesLoading } = useApp()
-  // Food logs are private: always the signed-in person's own profile, whatever the switcher shows.
-  const userId = session?.user.id ?? null
-  const own = athletes.find((a) => userId !== null && a.user_id === userId) ?? null
+  const { athletesReady } = useApp()
+  const own = useOwnAthlete()
   if (!own) {
-    return athletesLoading ? (
+    return !athletesReady ? (
       <Spinner />
     ) : (
       <Card>
@@ -35,7 +36,13 @@ const round = (n: number) => Math.round(n)
 
 function FoodFor({ athlete }: { athlete: Athlete }) {
   const todayDate = today()
-  const [day, setDay] = useState(todayDate)
+  // The day lives in the address, so coming back from adding or editing lands on the same day.
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('day') ?? ''
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : todayDate
+  const week = params.get('view') === 'week'
+  const show = (d: string, view: 'day' | 'week' = 'day') => setParams({ ...(d === todayDate ? {} : { day: d }), ...(view === 'week' ? { view } : {}) }, { replace: true })
+  const setDay = (d: string) => show(d)
   const targetsQ = useAsync(() => getNutritionTargets(athlete.id), [athlete.id])
   const entriesQ = useAsync(() => listMealEntries(athlete.id, day), [athlete.id, day])
   const [saving, setSaving] = useState<string | null>(null)
@@ -46,11 +53,17 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
   const summary = summarizeDay(entries, targets)
   const isToday = day === todayDate
 
-  async function toggleEaten(e: MealEntry) {
-    setSaving(e.id)
+  const addLink = (meal?: MealSlot) => `/food/add?day=${day}${meal ? `&meal=${meal}` : ''}`
+  const unticked = entries.filter((e) => e.status === 'planned')
+
+  async function mark(list: MealEntry[], status: MealStatus) {
+    setSaving(list.length === 1 ? list[0].id : 'all')
     setSaveError(null)
     try {
-      await setMealEntryStatus(e.id, e.status === 'eaten' ? 'planned' : 'eaten')
+      await setMealEntryStatus(
+        list.map((e) => e.id),
+        status,
+      )
       entriesQ.reload()
     } catch (err) {
       setSaveError(err as Error)
@@ -62,13 +75,29 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <PageTitle sub={`${athlete.name}\u2019s meals, logged and planned by Claude. Only you can see these.`}>Food</PageTitle>
+        <PageTitle sub={`${athlete.name}\u2019s meals. Only you can see these.`}>Food</PageTitle>
         <Link to="/food/recipes" className="mt-1 shrink-0 rounded-2xl bg-slate-100 px-4 py-2 font-semibold dark:bg-slate-800">
           📖 Recipes
         </Link>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-900" role="group" aria-label="View">
+        {(['day', 'week'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={week === (v === 'week')}
+            onClick={() => show(day, v)}
+            className={`min-h-11 rounded-xl font-semibold capitalize ${week === (v === 'week') ? 'bg-slate-950 text-white dark:bg-chalk dark:text-slate-950' : 'text-slate-700 dark:text-slate-300'}`}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+
+      {week && targetsQ.data !== undefined && <WeekView athlete={athlete} day={day} targets={targets} onDay={(d) => show(d, 'week')} onPick={(d) => show(d)} />}
+
+      {!week && <div className="flex items-center justify-between gap-2">
         <Button variant="secondary" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
           ←
         </Button>
@@ -79,33 +108,30 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
         <Button variant="secondary" aria-label="Next day" onClick={() => setDay(addDays(day, 1))}>
           →
         </Button>
-      </div>
+      </div>}
 
       {targetsQ.error && <ErrorBox error={targetsQ.error} onRetry={targetsQ.reload} />}
       {entriesQ.error && <ErrorBox error={entriesQ.error} onRetry={entriesQ.reload} />}
       {saveError && <ErrorBox error={saveError} title="Couldn't save that" />}
 
-      {entriesQ.loading && !entriesQ.data ? (
+      {week ? null : entriesQ.loading && entriesQ.data?.[0]?.eaten_on !== day ? (
         <Spinner />
       ) : (
         <>
           <Card>
-            <Bar label="Calories" value={summary.planned.kcal} target={targets?.kcal} unit="kcal" />
-            <div className="mt-3">
-              <Bar label="Protein" value={summary.planned.protein_g} target={targets?.protein_g} unit="g" />
+            <div className="flex flex-col gap-3">
+              <Bar label="Calories" eaten={summary.eaten.kcal} planned={summary.planned.kcal} target={targets?.kcal} unit="kcal" />
+              <Bar label="Protein" eaten={summary.eaten.protein_g} planned={summary.planned.protein_g} target={targets?.protein_g} unit="g" />
+              <Bar label="Fiber" eaten={summary.eaten.fiber_g} planned={summary.planned.fiber_g} target={targets?.fiber_g ?? undefined} unit="g" />
             </div>
             <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-              <Stat label="Eaten so far" value={`${round(summary.eaten.kcal)} kcal`} sub={`${round(summary.eaten.protein_g)} g protein`} />
               <Stat
                 label={summary.overBy > 0 ? 'Over target' : 'Flex left'}
                 value={summary.flexLeft === null ? '—' : `${summary.overBy > 0 ? summary.overBy : summary.flexLeft} kcal`}
                 tone={summary.overBy > 0 ? 'warn' : 'ok'}
               />
-              <Stat
-                label="Fat · Carbs"
-                value={`${round(summary.planned.fat_g)} · ${round(summary.planned.carbs_g)} g`}
-                sub={`${round(summary.planned.fiber_g)} g fiber`}
-              />
+              <Stat label="Fat" value={`${round(summary.planned.fat_g)} g`} />
+              <Stat label="Carbs" value={`${round(summary.planned.carbs_g)} g`} />
             </dl>
             {targets?.window_start && targets.window_end && (
               <p className="mt-3 text-center text-sm text-slate-600 dark:text-slate-400">
@@ -114,10 +140,31 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
             )}
           </Card>
 
+          {day < todayDate && unticked.length > 0 && (
+            <div role="note" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3 text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-100">
+              <p className="font-bold">
+                {unticked.length} {unticked.length === 1 ? 'food was' : 'foods were'} never ticked off.
+              </p>
+              <p>This day won't count in your weekly average until you sort {unticked.length === 1 ? 'it' : 'them'} out.</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Button variant="secondary" disabled={saving !== null} onClick={() => void mark(unticked, 'eaten')}>
+                  Ate {unticked.length === 1 ? 'it' : 'them all'}
+                </Button>
+                <Button variant="secondary" disabled={saving !== null} onClick={() => void mark(unticked, 'skipped')}>
+                  Skipped {unticked.length === 1 ? 'it' : 'them all'}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <Link to={addLink()} className="flex min-h-14 items-center justify-center rounded-2xl bg-brand-600 text-lg font-semibold text-white hover:bg-brand-700">
+            ＋ Add food
+          </Link>
+
           {entries.length === 0 ? (
             <Card>
               <p className="text-slate-700 dark:text-slate-300">
-                Nothing logged for this day yet. Tell Claude what you're eating, or ask it to plan the day, and it shows up here.
+                Nothing here yet. Add food above, or tell Claude what you ate or ask it to plan the day.
               </p>
             </Card>
           ) : (
@@ -136,8 +183,8 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
                       <li key={e.id} className="flex items-center gap-3 py-2">
                         <button
                           type="button"
-                          onClick={() => toggleEaten(e)}
-                          disabled={saving === e.id || e.status === 'skipped'}
+                          onClick={() => void mark([e], e.status === 'eaten' ? 'planned' : 'eaten')}
+                          disabled={saving !== null}
                           aria-pressed={e.status === 'eaten'}
                           aria-label={e.status === 'eaten' ? `Mark ${e.name} as not eaten` : `Mark ${e.name} as eaten`}
                           className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
@@ -148,6 +195,7 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
                         >
                           ✓
                         </button>
+                        <Link to={`/food/edit/${e.id}`} aria-label={`Edit ${e.name}`} className="flex min-w-0 flex-1 items-center gap-3">
                         <div className={`min-w-0 flex-1 ${e.status === 'skipped' ? 'line-through opacity-50' : ''}`}>
                           <p className="font-medium">{e.name}</p>
                           {(e.amount_label || e.notes) && (
@@ -158,35 +206,20 @@ function FoodFor({ athlete }: { athlete: Athlete }) {
                           <p className="font-semibold">{round(e.kcal)}</p>
                           <p className="text-slate-600 dark:text-slate-400">{round(e.protein_g)} g</p>
                         </div>
+                        <span aria-hidden className="text-slate-400">›</span>
+                        </Link>
                       </li>
                     ))}
                   </ul>
+                  <Link to={addLink(g.slot)} className="mt-1 flex min-h-11 items-center justify-center rounded-2xl bg-slate-100 font-semibold dark:bg-slate-800">
+                    ＋ Add to {g.label}
+                  </Link>
                 </Card>
               )
             })
           )}
         </>
       )}
-    </div>
-  )
-}
-
-function Bar({ label, value, target, unit }: { label: string; value: number; target?: number; unit: string }) {
-  const pct = target ? Math.min(100, (value / target) * 100) : 0
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <span className="font-semibold">{label}</span>
-        <span className="text-sm text-slate-700 dark:text-slate-300">
-          <span className="font-bold">{round(value)}</span>
-          {target ? ` / ${target}` : ''} {unit}
-        </span>
-      </div>
-      {target ? (
-        <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-valuenow={round(value)} aria-valuemax={target} aria-label={label}>
-          <div className="h-full rounded-full bg-brand-600" style={{ width: `${pct}%` }} />
-        </div>
-      ) : null}
     </div>
   )
 }
