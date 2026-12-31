@@ -7,7 +7,6 @@ import { addDays, formatDate, today } from '../../lib/dates'
 import {
   entryFromPick,
   lastMeal,
-  matches,
   MEAL_SLOTS,
   mealForHour,
   nextPosition,
@@ -20,6 +19,7 @@ import {
   usualFoods,
   type Pick,
 } from '../../lib/nutrition'
+import { matches } from '../../lib/search'
 import type { Athlete, MealSlot } from '../../lib/types'
 import Amount from './Amount'
 import NumberFields, { readNumbers } from './NumberFields'

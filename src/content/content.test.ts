@@ -1,10 +1,19 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest'
-import { exercises, getExercise, workouts } from './index'
+import { readFileSync } from 'node:fs'
+import { exercises, getExercise, getWorkout, workouts } from './index'
 
 describe('content', () => {
   it('has unique ids', () => {
     expect(new Set(exercises.map((e) => e.id)).size).toBe(exercises.length)
     expect(new Set(workouts.map((w) => w.id)).size).toBe(workouts.length)
+  })
+
+  it('never plans an archived workout by default', () => {
+    const plans = readFileSync('src/lib/rotation.ts', 'utf8').matchAll(/: WeekPlan = \[([^\]]*)\]/g)
+    const ids = [...plans].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]))
+    expect(ids.length).toBeGreaterThan(10)
+    for (const id of ids) expect(getWorkout(id)?.archived, id).toBeUndefined()
   })
 
   it('references only known exercises', () => {

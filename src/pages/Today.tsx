@@ -87,7 +87,7 @@ function TodayFor() {
   if (!derived) return null
   const { stats, status, suggestion, weeks, missed } = derived
 
-  const choices = workouts.filter((w) => !kidMode || w.kidSafe)
+  const choices = workouts.filter((w) => (!kidMode || w.kidSafe) && (!w.archived || w.id === workoutId))
   const phaseLabel =
     status.phase === 'custom'
       ? 'your own plan'

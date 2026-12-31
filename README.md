@@ -29,6 +29,10 @@ Workout and exercise content is versioned in the repo as JSON:
 - `src/content/exercises.json`
 - `src/content/workouts.json`
 
+To retire a workout, add `"archived": true` to it. It leaves the pickers and moves to **Older workouts** in the Library, but history and links keep working. Don't delete one that has saved sessions.
+
+The home screen icon and name come from `public/manifest.webmanifest`, `public/icons/`, and the tags in `index.html`. Weekly challenges on the leaderboard are hidden with `SHOW_CHALLENGES` in `src/pages/Leaderboard.tsx`.
+
 Each exercise can link to one tutorial video (`videoUrl`, `videoTitle`). The app opens it in YouTube, so a workout in progress stays put. Links were chosen from search results and checked by hand. To change one, edit the exercise's `videoUrl` (a `https://www.youtube.com/watch?v=…` or `https://www.youtube.com/shorts/…` link) and `videoTitle`.
 
 Each exercise except `walk` also has an interactive 3D demo in `public/demo3d/`. It opens over the current screen, so a workout keeps running behind it.

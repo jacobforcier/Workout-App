@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import InstallCard from '../components/InstallCard'
 import { Button, Card, ErrorBox, Field, inputClass, PageTitle, Pill, Spinner, Toggle } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
 import { createAthlete, createInvite, deleteAthlete, deleteInvite, linkAthleteToUser, listInvites, listMembers, updateAthlete } from '../lib/api'
@@ -127,6 +128,8 @@ export default function Family() {
       </section>
 
       {!kidMode && <Household isOwner={isOwner} householdId={membership.household_id} userId={session?.user.id ?? ''} />}
+
+      <InstallCard />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-xl font-extrabold">Account</h2>
@@ -393,7 +396,7 @@ function Household({ isOwner, householdId, userId }: { isOwner: boolean; househo
 
 function WeeklyPlanEditor({ form, onChange }: { form: AthleteInput; onChange: (plan: (string | null)[] | null) => void }) {
   const plan = form.custom_rotation
-  const choices = workouts.filter((w) => form.kind === 'adult' || w.kidSafe)
+  const choices = workouts.filter((w) => (form.kind === 'adult' || w.kidSafe) && (!w.archived || plan?.includes(w.id)))
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/50">
       <Toggle

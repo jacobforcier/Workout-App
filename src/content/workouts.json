@@ -264,6 +264,7 @@
   },
   {
     "id": "day_a",
+    "archived": true,
     "name": "Day A: Squat & Press",
     "summary": "Full-body circuit built around the goblet squat and overhead press, with swings, rows, and halos.",
     "level": "beginner",
@@ -305,6 +306,7 @@
   },
   {
     "id": "day_b",
+    "archived": true,
     "name": "Day B: Lunge & Push-up",
     "summary": "Full-body circuit with single-leg work, push-ups, high pulls, and a loaded carry.",
     "level": "beginner",
@@ -347,6 +349,7 @@
   },
   {
     "id": "rogan_circuit",
+    "archived": true,
     "name": "Rogan circuit",
     "summary": "The Joe Rogan kettlebell moves as a continuous circuit: one-arm swings, clean and press, renegade rows, and windmills.",
     "level": "intermediate",
@@ -388,6 +391,7 @@
   },
   {
     "id": "tempo_strength",
+    "archived": true,
     "name": "Slow tempo strength",
     "summary": "Straight sets with full rest: strict presses, slow goblet squats, rows, and swings. Built for muscle, not cardio.",
     "level": "intermediate",
@@ -443,6 +447,7 @@
   },
   {
     "id": "strength_a",
+    "archived": true,
     "name": "Strength A",
     "summary": "Tempo goblet squats, single-arm press and row, kickstand deadlifts, and push-ups.",
     "level": "intermediate",
@@ -512,6 +517,7 @@
   },
   {
     "id": "strength_b",
+    "archived": true,
     "name": "Strength B",
     "summary": "Bulgarian split squats, floor press, table rows, single-leg bridges, pike push-ups, and carries.",
     "level": "intermediate",
@@ -590,6 +596,7 @@
   },
   {
     "id": "strength_c",
+    "archived": true,
     "name": "Strength C",
     "summary": "Reverse lunges, feet-elevated push-ups, paused rows, Cossack squats, slow presses, and windmills.",
     "level": "intermediate",

@@ -38,6 +38,7 @@ export default function WorkoutDetail() {
         <Pill>{workout.level}</Pill>
         <Pill tone="blue">{workout.recommendedFrequency}</Pill>
         {workout.kidSafe && <Pill tone="green">Kid-safe</Pill>}
+        {workout.archived && <Pill>Older workout</Pill>}
       </div>
 
       {workout.notes.length > 0 && (

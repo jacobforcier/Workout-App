@@ -19,10 +19,13 @@ import {
 } from '../lib/leaderboard'
 import { useApp } from '../state/AppContext'
 
+/** Off because nobody used them. Scoring and saved results are untouched, so turning this on brings them back. */
+const SHOW_CHALLENGES: boolean = false
+
 type Tab = 'week' | 'challenge' | 'month' | 'feed'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'week', label: 'Week' },
-  { id: 'challenge', label: 'Challenge' },
+  ...(SHOW_CHALLENGES ? [{ id: 'challenge' as const, label: 'Challenge' }] : []),
   { id: 'month', label: 'Month' },
   { id: 'feed', label: 'Feed' },
 ]
@@ -44,7 +47,7 @@ export default function Leaderboard() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle sub={`${data.league.name} · scored against your own past`}>Leaderboard</PageTitle>
-      <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
+      <div role="tablist" className="flex gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -52,7 +55,7 @@ export default function Leaderboard() {
             type="button"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`min-h-11 rounded-xl text-sm font-bold ${tab === t.id ? 'bg-white shadow dark:bg-slate-950' : 'text-slate-600 dark:text-slate-300'}`}
+            className={`min-h-11 flex-1 rounded-xl text-sm font-bold ${tab === t.id ? 'bg-white shadow dark:bg-slate-950' : 'text-slate-600 dark:text-slate-300'}`}
           >
             {t.label}
           </button>
@@ -176,9 +179,11 @@ function ScoringNote() {
         <li>
           +{POINTS.pr} per personal record (a heavier bell, or more reps at your top bell), up to {POINTS.prCap} a week.
         </li>
-        <li>
-          +{POINTS.challenge} for doing the weekly challenge, +{POINTS.challengeBest} more for beating your own best.
-        </li>
+        {SHOW_CHALLENGES && (
+          <li>
+            +{POINTS.challenge} for doing the weekly challenge, +{POINTS.challengeBest} more for beating your own best.
+          </li>
+        )}
         <li>
           Strength % compares this week's best set on each lift with your best from the 4 weeks before. Reps past {REP_CAP} don't add
           anything, so there's no reason to grind.
@@ -360,7 +365,7 @@ function FeedTab({ data }: { data: BoardData }) {
   if (items.length === 0)
     return (
       <Card>
-        <p>Nothing in the last 2 weeks yet. PRs, streaks, perfect weeks, and challenge results show up here.</p>
+        <p>Nothing in the last 2 weeks yet. PRs, streaks, and perfect weeks show up here.</p>
       </Card>
     )
   return (

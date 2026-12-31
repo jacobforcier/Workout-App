@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { groupBySlot, lastMeal, matches, nutritionWeek, pickFromEntry, scaleLabel, scalePick, summarizeDay, sumMacros, usualFoods } from './nutrition'
+import { groupBySlot, lastMeal, nutritionWeek, pickFromEntry, scaleLabel, scalePick, summarizeDay, sumMacros, usualFoods } from './nutrition'
+import { matches } from './search'
 import type { MealEntry, NutritionTargets } from './types'
 
 function entry(over: Partial<MealEntry>): MealEntry {

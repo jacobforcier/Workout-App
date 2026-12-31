@@ -199,12 +199,6 @@ export function usualFoods(entries: MealEntry[]): Pick[] {
   return [...seen.values()].sort((a, b) => b.n - a.n).map((x) => x.pick)
 }
 
-/** Every word typed has to appear in the name. */
-export function matches(name: string, search: string): boolean {
-  const n = name.toLowerCase()
-  return search.toLowerCase().split(/\s+/).filter(Boolean).every((w) => n.includes(w))
-}
-
 const r1 = (n: number) => Math.round(n * 10) / 10
 const r2 = (n: number) => Math.round(n * 100) / 100
 
