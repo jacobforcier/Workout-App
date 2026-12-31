@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import Badges from '../components/Badges'
 import Suggestions from '../components/Suggestions'
+import UnfinishedWorkout from '../components/UnfinishedWorkout'
 import VideoLink from '../components/VideoLink'
 import { Button, Card, ErrorBox, PageTitle, Pill, Spinner, Stepper, SuperviseBanner } from '../components/ui'
 import { exerciseName, getWorkout, isLoaded, isWarmupOnly, usesTwoBells, workoutName, type Workout } from '../content'
 import { useAsync } from '../hooks/useAsync'
 import { useNow } from '../hooks/useNow'
 import { useWakeLock } from '../hooks/useWakeLock'
-import { listSessions, listSessionsWithLogs, recentSessionsWithLogs, recentWorkoutSessions, saveSession, updateAthlete } from '../lib/api'
+import {
+  deleteDraft,
+  getDraft,
+  listSessions,
+  listSessionsWithLogs,
+  recentSessionsWithLogs,
+  recentWorkoutSessions,
+  saveDraft,
+  saveSession,
+  updateAthlete,
+} from '../lib/api'
 import { unlockAudio } from '../lib/beep'
-import { formatDate, formatDuration, today } from '../lib/dates'
+import { formatDate, formatDuration, today, toISODate } from '../lib/dates'
+import { DraftWriter, elapsedMs, pausedAfterResume, type DraftState, type DraftStatus, type SessionDraft } from '../lib/draft'
 import {
   bellForExercise,
   buildPlan,
@@ -43,6 +55,7 @@ import EntryRow from './player/EntryRow'
 import ExerciseCard, { HowTo } from './player/ExerciseCard'
 import FinishPanel, { type FinishMeta } from './player/FinishPanel'
 import Celebration from '../components/Celebration'
+import LeaveDialog from './player/LeaveDialog'
 import HoldTimer from './player/HoldTimer'
 import RestOverlay, { type RestState } from './player/RestOverlay'
 
@@ -50,16 +63,24 @@ type Phase = 'ready' | 'running' | 'finish' | 'saved'
 
 export default function SessionPlayer() {
   const { workoutId } = useParams()
-  const { activeAthlete, kidMode } = useApp()
+  const { activeAthlete, athletes, setActiveAthleteId, kidMode } = useApp()
+  // ?resume=<athlete> marks a workout in progress, so reopening the page picks the right person and carries on.
+  const [params] = useSearchParams()
+  const resumeFor = params.get('resume')
+  const switchTo = resumeFor && resumeFor !== activeAthlete?.id && athletes.some((a) => a.id === resumeFor) ? resumeFor : null
+  useEffect(() => {
+    if (switchTo) setActiveAthleteId(switchTo)
+  }, [switchTo, setActiveAthleteId])
   const workout = workoutId ? getWorkout(workoutId) : undefined
 
+  if (switchTo) return <Spinner />
   if (!workout || !activeAthlete) {
     return <NotAvailable message="That workout doesn't exist." />
   }
   if (kidMode && !workout.kidSafe) {
     return <NotAvailable message={`${workout.name} isn't a kids' workout. Pick one from Today.`} />
   }
-  return <Player workout={workout} athlete={activeAthlete} kidMode={kidMode} />
+  return <Player key={workout.id} workout={workout} athlete={activeAthlete} kidMode={kidMode} />
 }
 
 function NotAvailable({ message }: { message: string }) {
@@ -120,6 +141,17 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   const [endedAt, setEndedAt] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
+
+  // The workout in progress is saved to the cloud as it goes (see lib/draft.ts).
+  const [params, setParams] = useSearchParams()
+  const inProgressUrl = params.get('resume') === athlete.id
+  const draftQ = useAsync(() => getDraft(athlete.id), [athlete.id])
+  const [sessionId, setSessionId] = useState(() => crypto.randomUUID() as string)
+  const [pausedMs, setPausedMs] = useState(0)
+  const [backup, setBackup] = useState<DraftStatus>('saved')
+  const [leaving, setLeaving] = useState(false)
+  const writerRef = useRef<DraftWriter | null>(null)
+  const writer = (writerRef.current ??= new DraftWriter(saveDraft, setBackup))
 
   useWakeLock(phase === 'running')
   const now = useNow(phase === 'running', 1000)
@@ -307,6 +339,129 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
     }
   }
 
+  // ---- Workout in progress: save as it goes, resume, and guard against leaving by accident
+
+  const active = phase === 'running' || phase === 'finish'
+  const draft = useMemo((): SessionDraft | null => {
+    if (!active || startedAt === null || !membership) return null
+    return {
+      athlete_id: athlete.id,
+      household_id: membership.household_id,
+      session_id: sessionId,
+      workout_id: workout.id,
+      started_at: new Date(startedAt).toISOString(),
+      state: {
+        v: 1,
+        phase: phase === 'finish' ? 'finish' : 'running',
+        lastActiveAt: 0,
+        pausedMs,
+        endedAt,
+        overrides,
+        applied: [...applied],
+        sessionBell,
+        subs,
+        logs,
+        emomReps,
+        emomReached,
+        index,
+        rest,
+        bellByExercise,
+        repsByExercise,
+        warmupReps,
+      },
+    }
+  }, [active, phase, startedAt, membership, athlete.id, sessionId, workout.id, pausedMs, endedAt, overrides, applied, sessionBell, subs, logs, emomReps, emomReached, index, rest, bellByExercise, repsByExercise, warmupReps])
+
+  useEffect(() => {
+    if (!draft) return
+    const queue = () => writer.queue({ ...draft, state: { ...draft.state, lastActiveAt: Date.now() } })
+    queue()
+    // Long steps (a walk) change nothing for a while; keep the time current.
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') queue()
+    }, 60_000)
+    return () => window.clearInterval(id)
+  }, [draft, writer])
+
+  useEffect(() => {
+    const now = () => void writer.flush()
+    document.addEventListener('visibilitychange', now)
+    window.addEventListener('pagehide', now)
+    window.addEventListener('online', now)
+    return () => {
+      document.removeEventListener('visibilitychange', now)
+      window.removeEventListener('pagehide', now)
+      window.removeEventListener('online', now)
+      writer.close()
+    }
+  }, [writer])
+
+  const restore = (d: SessionDraft) => {
+    const s: DraftState = d.state
+    restSeeded.current = true
+    setSessionId(d.session_id)
+    setStartedAt(Date.parse(d.started_at))
+    setPausedMs(pausedAfterResume(s, Date.now()))
+    setEndedAt(s.endedAt)
+    setOverrides(s.overrides)
+    setApplied(new Set(s.applied))
+    setSessionBell(s.sessionBell)
+    setSubs(s.subs)
+    setLogs(s.logs)
+    setEmomReps(s.emomReps)
+    setEmomReached(s.emomReached)
+    setIndex(s.index)
+    setRest(s.rest)
+    setBellByExercise(s.bellByExercise)
+    setRepsByExercise(s.repsByExercise)
+    setWarmupReps(s.warmupReps)
+    if (s.phase === 'finish') setCelebration('done')
+    setPhase(s.phase)
+    // Sound needs a tap first after a reload.
+    window.addEventListener('pointerdown', () => unlockAudio(), { once: true })
+  }
+
+  const unfinished = phase === 'ready' ? (draftQ.data ?? null) : null
+  const resumable = unfinished?.workout_id === workout.id ? unfinished : null
+  useEffect(() => {
+    if (phase !== 'ready' || !inProgressUrl || draftQ.loading || draftQ.error) return
+    if (resumable) restore(resumable)
+    else setParams({}, { replace: true })
+  })
+
+  // Starting adds a history step. Going back removes it: put it back and ask first.
+  const guarded = useRef(false)
+  useEffect(() => {
+    if (!active) guarded.current = false
+    else if (inProgressUrl) guarded.current = true
+    else if (guarded.current) {
+      guarded.current = false
+      setParams({ resume: athlete.id })
+      setLeaving(true)
+    }
+  }, [active, inProgressUrl, athlete.id, setParams])
+
+  const start = () => {
+    if (unfinished && !window.confirm(`You have an unfinished ${workoutName(unfinished.workout_id)}. Starting a new workout replaces it.`)) return
+    unlockAudio()
+    setStartedAt(Date.now())
+    setPhase('running')
+    setParams({ resume: athlete.id })
+  }
+
+  const leave = async () => {
+    // Give the last change a moment to be saved, but don't trap anyone offline.
+    await Promise.race([writer.flush(), new Promise((r) => setTimeout(r, 3000))])
+    navigate('/')
+  }
+
+  const discard = async () => {
+    if (!window.confirm("Discard this workout? Its sets can't be recovered.")) return
+    await writer.stop()
+    await deleteDraft({ athlete_id: athlete.id, session_id: sessionId }).catch(() => {})
+    navigate('/')
+  }
+
   const addSet = (unitKey: string, current: number) => setOverrides((o) => ({ ...o, sets: { ...o.sets, [unitKey]: current + 1 } }))
 
   /** Loaded main-work exercises (after swaps), in order; for a unit key, only that unit's ('workout' = all). */
@@ -360,12 +515,13 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
     try {
       await saveSession(
         {
+          id: sessionId,
           household_id: membership.household_id,
           athlete_id: athlete.id,
           workout_id: workout.id,
-          performed_on: today(),
+          performed_on: toISODate(new Date(startedAt)),
           started_at: new Date(startedAt).toISOString(),
-          duration_sec: Math.round(((endedAt ?? Date.now()) - startedAt) / 1000),
+          duration_sec: Math.round(elapsedMs(startedAt, pausedMs, endedAt ?? Date.now()) / 1000),
           bell_lb: sessionBell,
           rpe: meta.rpe,
           feel: meta.feel,
@@ -379,6 +535,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         await updateAthlete(athlete.id, { current_bell_lb: sessionBell })
         await reloadAthletes()
       }
+      await writer.stop()
+      await deleteDraft({ athlete_id: athlete.id, session_id: sessionId }).catch(() => {})
       setPhase('saved')
       window.scrollTo({ top: 0 })
     } catch (e) {
@@ -389,14 +547,24 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   }
 
   const exit = () => {
-    if (phase === 'ready' || phase === 'saved' || window.confirm('Leave this workout? Nothing has been saved, and nothing is kept on this phone.')) {
-      navigate('/')
-    }
+    if (active) setLeaving(true)
+    else navigate('/')
   }
 
   const bells = [...new Set([...athlete.available_bells_lb, athlete.current_bell_lb, sessionBell])].sort((a, b) => a - b)
 
+  const leaveDialog = leaving && (
+    <LeaveDialog backedUp={backup === 'saved'} kidMode={kidMode} onStay={() => setLeaving(false)} onLeave={() => void leave()} onDiscard={() => void discard()} />
+  )
+
   // ---------------------------------------------------------------- Ready
+  if (phase === 'ready' && inProgressUrl) {
+    return (
+      <main className="mx-auto max-w-xl p-4">
+        {draftQ.error ? <ErrorBox error={draftQ.error} onRetry={draftQ.reload} title="Couldn't load your workout" /> : <Spinner label="Picking up your workout…" />}
+      </main>
+    )
+  }
   if (phase === 'ready') {
     const items = new Map<string, string>()
     for (const s of steps) {
@@ -414,6 +582,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         </div>
         {kidMode && <SuperviseBanner />}
         <PageTitle sub={workout.summary}>{workout.name}</PageTitle>
+
+        {unfinished && <UnfinishedWorkout draft={unfinished} onGone={draftQ.reload} />}
 
         {lastSession && (
           <p className="-mt-2 text-slate-600 dark:text-slate-300">
@@ -515,11 +685,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         <Button
           size="xl"
           block
-          onClick={() => {
-            unlockAudio()
-            setStartedAt(Date.now())
-            setPhase('running')
-          }}
+          disabled={draftQ.loading}
+          onClick={start}
         >
           {kidMode ? "▶ Let's go!" : '▶ Start workout'}
         </Button>
@@ -531,6 +698,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   if (phase === 'finish') {
     return (
       <main className="mx-auto flex max-w-xl flex-col gap-4 p-4 pb-10">
+        {leaveDialog}
         {celebration === 'showing' && <Celebration name={athlete.name} kidMode={kidMode} onClose={() => setCelebration('done')} />}
         <RecordsCard athleteId={athlete.id} logs={setLogRows} kidMode={kidMode} />
         <FinishPanel
@@ -538,7 +706,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           athlete={athlete}
           kidMode={kidMode}
           logs={setLogRows}
-          durationSec={((endedAt ?? Date.now()) - (startedAt ?? Date.now())) / 1000}
+          durationSec={elapsedMs(startedAt ?? Date.now(), pausedMs, endedAt ?? Date.now()) / 1000}
           sessionBell={sessionBell}
           completed={completed}
           previous={lastSession}
@@ -576,12 +744,13 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {leaveDialog}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <Button variant="ghost" onClick={exit} aria-label="Leave workout">
             ✕
           </Button>
-          <span className="tabular text-lg font-bold">⏱ {formatDuration(startedAt ? (now - startedAt) / 1000 : 0)}</span>
+          <span className="tabular text-lg font-bold">⏱ {formatDuration(startedAt ? elapsedMs(startedAt, pausedMs, now) / 1000 : 0)}</span>
           <Button variant="ghost" onClick={finish}>
             Finish
           </Button>
@@ -597,6 +766,11 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           Step {safeIndex + 1} of {steps.length}
           {stepDone(step) && ' · ✓ logged'}
         </p>
+        {backup === 'failed' && (
+          <p role="status" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3 font-semibold text-amber-950 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-100">
+            Not backed up right now. Keep this page open; it will catch up when you're back online.
+          </p>
+        )}
 
         {step.kind === 'checklist' && (
           <ChecklistView step={step} exerciseFor={exerciseFor} setSubs={setSubs} kidMode={kidMode} logFor={logFor} onReps={(e, reps) => updateEntry(e, { reps })} />

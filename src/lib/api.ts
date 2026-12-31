@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import type { SessionDraft } from './draft'
 import type { BoardData } from './leaderboard'
 import type {
   Athlete,
@@ -15,6 +16,7 @@ import type {
   SessionAnalysis,
   SessionRow,
   SessionWithLogs,
+  SetLog,
   SetLogInput,
 } from './types'
 
@@ -170,13 +172,16 @@ export async function recentSessionsWithLogs(athleteId: string, limit = 40): Pro
   )
 }
 
-export type NewSession = Omit<SessionRow, 'id'>
-
-/** Saves a finished session and its set logs. If the logs fail, the session row is removed again. */
-export async function saveSession(session: NewSession, logs: SetLogInput[]): Promise<SessionRow> {
-  const saved = await run<SessionRow>(() => supabase.from('sessions').insert(session).select().single())
+/**
+ * Saves a finished session and its set logs. If the logs fail, the session row
+ * is removed again. The caller picks the id, so trying again after a dropped
+ * connection replaces the first attempt instead of adding a second session.
+ */
+export async function saveSession(session: SessionRow, logs: SetLogInput[]): Promise<SessionRow> {
+  const saved = await run<SessionRow>(() => supabase.from('sessions').upsert(session).select().single())
   if (logs.length) {
     try {
+      await run(() => supabase.from('set_logs').delete().eq('session_id', saved.id))
       await run(() => supabase.from('set_logs').insert(logs.map((l) => ({ ...l, session_id: saved.id }))))
     } catch (err) {
       await supabase.from('sessions').delete().eq('id', saved.id)
@@ -188,6 +193,43 @@ export async function saveSession(session: NewSession, logs: SetLogInput[]): Pro
 
 export async function deleteSession(id: string): Promise<void> {
   await run(() => supabase.from('sessions').delete().eq('id', id))
+}
+
+export async function getSessionWithLogs(id: string): Promise<SessionWithLogs | null> {
+  return run(() => supabase.from('sessions').select('*, set_logs(*)').eq('id', id).maybeSingle())
+}
+
+export type SessionEdit = Pick<SessionRow, 'performed_on' | 'duration_sec' | 'rpe' | 'feel' | 'notes'>
+
+/** Corrects a saved session. Safe to repeat if part of it fails. */
+export async function editSession(id: string, patch: SessionEdit, sets: { save: SetLog[]; remove: string[] }): Promise<void> {
+  if (sets.save.length) await run(() => supabase.from('set_logs').upsert(sets.save))
+  if (sets.remove.length) await run(() => supabase.from('set_logs').delete().in('id', sets.remove))
+  await run(() => supabase.from('sessions').update(patch).eq('id', id).select().single())
+}
+
+// --- Workout in progress ---------------------------------------------------
+
+/** The athlete's unfinished workout, if there is one. */
+export async function getDraft(athleteId: string): Promise<SessionDraft | null> {
+  const draft = await run<SessionDraft | null>(() => supabase.from('session_drafts').select('*').eq('athlete_id', athleteId).maybeSingle())
+  if (!draft) return null
+  // Already saved, but the draft wasn't cleared (say, the connection dropped right after).
+  const saved = await run<{ set_logs: { id: string }[] } | null>(() =>
+    supabase.from('sessions').select('id, set_logs(id)').eq('id', draft.session_id).maybeSingle(),
+  )
+  if (!saved?.set_logs.length) return draft
+  await deleteDraft(draft).catch(() => {})
+  return null
+}
+
+export async function saveDraft(draft: SessionDraft): Promise<void> {
+  await run(() => supabase.from('session_drafts').upsert({ ...draft, updated_at: new Date().toISOString() }))
+}
+
+/** Only removes this workout's draft, never a newer one. */
+export async function deleteDraft(draft: Pick<SessionDraft, 'athlete_id' | 'session_id'>): Promise<void> {
+  await run(() => supabase.from('session_drafts').delete().eq('athlete_id', draft.athlete_id).eq('session_id', draft.session_id))
 }
 
 // --- Workout analysis (heart rate) -----------------------------------------

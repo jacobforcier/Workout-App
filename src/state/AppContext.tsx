@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ensureHousehold, getMembership, listAthletes, type Membership } from '../lib/api'
-import { supabase } from '../lib/supabase'
+import { openedFromReset, supabase } from '../lib/supabase'
 import type { Athlete } from '../lib/types'
 
 interface AppState {
@@ -12,6 +12,11 @@ interface AppState {
   athletes: Athlete[]
   athletesError: Error | null
   athletesLoading: boolean
+  /** The athlete list has loaded at least once. */
+  athletesReady: boolean
+  /** Signed in through a password reset link: a new password comes first. */
+  resettingPassword: boolean
+  passwordReset: () => void
   activeAthlete: Athlete | null
   kidMode: boolean
   setActiveAthleteId: (id: string) => void
@@ -31,6 +36,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [athletes, setAthletes] = useState<Athlete[]>([])
   const [athletesError, setAthletesError] = useState<Error | null>(null)
   const [athletesLoading, setAthletesLoading] = useState(false)
+  const [athletesReady, setAthletesReady] = useState(false)
+  const [resettingPassword, setResettingPassword] = useState(openedFromReset)
   // Active athlete lives in memory only (no browser storage beyond the auth token).
   const [activeAthleteId, setActiveAthleteId] = useState<string | null>(null)
 
@@ -39,7 +46,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       setAuthReady(true)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setResettingPassword(true)
       setSession(s)
       setAuthReady(true)
     })
@@ -53,6 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setMembership(null)
       setAthletes([])
+      setAthletesReady(false)
       setActiveAthleteId(null)
       return
     }
@@ -84,6 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAthletesError(null)
     try {
       setAthletes(await listAthletes(householdId))
+      setAthletesReady(true)
     } catch (e) {
       setAthletesError(e as Error)
     } finally {
@@ -108,6 +118,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       athletes,
       athletesError,
       athletesLoading,
+      athletesReady,
+      resettingPassword,
+      passwordReset: () => setResettingPassword(false),
       activeAthlete,
       kidMode: activeAthlete?.kind === 'kid',
       setActiveAthleteId,
@@ -117,7 +130,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut()
       },
     }),
-    [session, authReady, membership, membershipError, athletes, athletesError, athletesLoading, activeAthlete, reloadAthletes],
+    [session, authReady, membership, membershipError, athletes, athletesError, athletesLoading, athletesReady, resettingPassword, activeAthlete, reloadAthletes],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

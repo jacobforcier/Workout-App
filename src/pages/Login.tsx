@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Button, Card, ErrorBox, Field, inputClass } from '../components/ui'
 import { PERSIST_SESSION } from '../config'
 import { OFFLINE_MESSAGE } from '../lib/api'
-import { supabase } from '../lib/supabase'
+import { openedFromBadLink, supabase } from '../lib/supabase'
 
-type Mode = 'signin' | 'signup'
+type Mode = 'signin' | 'signup' | 'forgot'
 
 export default function Login() {
   const [mode, setMode] = useState<Mode>('signin')
@@ -12,7 +12,9 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [householdName, setHouseholdName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    openedFromBadLink ? 'That email link has expired or was already used. If you forgot your password, ask for a new link below.' : null,
+  )
   const [notice, setNotice] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
@@ -24,6 +26,12 @@ export default function Login() {
       if (mode === 'signin') {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error) throw error
+      } else if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin + window.location.pathname,
+        })
+        if (error) throw error
+        setNotice('If that email has an account, a reset link is on its way. Open it on this device. Not there in a few minutes? Check your spam folder.')
       } else {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -47,6 +55,12 @@ export default function Login() {
     }
   }
 
+  const switchTo = (m: Mode) => {
+    setMode(m)
+    setError(null)
+    setNotice(null)
+  }
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-4">
       <div className="text-center">
@@ -60,17 +74,24 @@ export default function Login() {
       <Card>
         <div className="mb-4 grid grid-cols-2 gap-2" role="tablist">
           {(['signin', 'signup'] as const).map((m) => (
-            <Button key={m} role="tab" aria-selected={mode === m} variant={mode === m ? 'primary' : 'secondary'} onClick={() => setMode(m)}>
+            <Button key={m} role="tab" aria-selected={mode === m} variant={mode === m ? 'primary' : 'secondary'} onClick={() => switchTo(m)}>
               {m === 'signin' ? 'Sign in' : 'Create account'}
             </Button>
           ))}
         </div>
 
+        {mode === 'forgot' && (
+          <div className="mb-4">
+            <h2 className="text-lg font-extrabold">Reset your password</h2>
+            <p className="text-slate-600 dark:text-slate-300">We'll email you a link to choose a new one.</p>
+          </div>
+        )}
+
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <Field label="Email">
             <input className={inputClass} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label="Password">
+          {mode !== 'forgot' && <Field label="Password">
             <input
               className={inputClass}
               type="password"
@@ -80,14 +101,14 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </Field>
+          </Field>}
           {mode === 'signup' && (
             <Field label="Household name (optional)" hint="Were you invited by your partner? Leave this blank. You'll join their household automatically.">
               <input className={inputClass} value={householdName} onChange={(e) => setHouseholdName(e.target.value)} placeholder="The Smiths" />
             </Field>
           )}
 
-          {error && <ErrorBox error={error} title={mode === 'signin' ? "Couldn't sign in" : "Couldn't create account"} />}
+          {error && <ErrorBox error={error} title={mode === 'signin' ? "Couldn't sign in" : mode === 'forgot' ? "Couldn't send the link" : "Couldn't create account"} />}
           {notice && (
             <p role="status" className="rounded-xl bg-green-50 p-3 font-semibold text-green-900 dark:bg-green-950 dark:text-green-100">
               {notice}
@@ -95,8 +116,13 @@ export default function Login() {
           )}
 
           <Button type="submit" size="lg" block disabled={busy}>
-            {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+            {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : mode === 'forgot' ? 'Email me a link' : 'Create account'}
           </Button>
+          {mode !== 'signup' && (
+            <Button variant="ghost" onClick={() => switchTo(mode === 'signin' ? 'forgot' : 'signin')}>
+              {mode === 'signin' ? 'Forgot your password?' : 'Back to sign in'}
+            </Button>
+          )}
         </form>
       </Card>
 

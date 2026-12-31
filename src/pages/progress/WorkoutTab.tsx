@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Link } from 'react-router'
 import { Card, ErrorBox, inputClass } from '../../components/ui'
 import { workoutName } from '../../content'
 import { useAsync } from '../../hooks/useAsync'
@@ -105,6 +106,14 @@ function Analyzer({ athlete, sessions, current }: { athlete: Athlete; sessions: 
         <Panel title={previous ? `Sets vs. ${formatDate(previous.performed_on)}` : 'Sets'}>
           <SetsTable rows={rows} current={current} previous={previous} />
         </Panel>
+      )}
+      {!kidMode && (
+        <Link
+          to={`/progress/edit/${current.id}`}
+          className="flex min-h-12 items-center justify-center rounded-2xl bg-slate-100 font-semibold text-slate-950 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700"
+        >
+          Edit or delete this workout
+        </Link>
       )}
     </>
   )

@@ -13,7 +13,11 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Supabase (Postgres, Auth, RLS), Re
 
 ## Where data lives
 
-All workout data lives in Supabase. The phone keeps no workout data, no offline cache, and no local copies. If the network is down, the app says so and does not queue anything. A finished session stays on screen so you can press **Try saving again** once you're back online.
+All workout data lives in Supabase. The phone keeps no workout data, no offline cache, and no local copies. If the network is down, the app says so. A finished session stays on screen so you can press **Try saving again** once you're back online.
+
+A workout in progress is saved to Supabase as you go (`session_drafts`, one per athlete), so a reload, a back swipe, or a closed tab doesn't lose it. **Today** offers to resume it. Changes made while offline stay on the open page and are sent when the connection returns; closing the page before then loses them. Time away of more than 10 minutes isn't counted in the workout's length.
+
+To correct or delete a saved workout, open it in **Progress → Workout** and press **Edit or delete this workout**.
 
 The only thing that may be stored on the device is the Supabase auth session token. See [`PERSIST_SESSION`](#the-persist_session-flag).
 
@@ -41,7 +45,7 @@ Edit those files and push. `npm test` checks that every referenced exercise exis
    - the **Project URL**, which becomes `VITE_SUPABASE_URL`
    - the **anon public** key, which becomes `VITE_SUPABASE_ANON_KEY`. This key is public by design. Security comes from Row Level Security.
 3. Go to **Authentication → Providers → Email** and make sure Email is enabled. Keep **Confirm email** on. Invites are only claimed by confirmed addresses, so nobody can join your household by signing up with your partner's email.
-4. Go to **Authentication → URL Configuration** and set **Site URL** to your GitHub Pages URL, for example `https://<user>.github.io/<repo>/`. Confirmation emails link there.
+4. Go to **Authentication → URL Configuration** and set **Site URL** to your GitHub Pages URL, for example `https://<user>.github.io/<repo>/`. Confirmation and password reset emails link there. Add the same URL under **Redirect URLs**.
 
 ## 2. Run the migrations
 
@@ -54,6 +58,7 @@ The SQL lives in `supabase/migrations/`:
 | `20260928000200_lock_down_function_grants.sql` | Removes the default `anon` permission to run these functions |
 | `20260928000300_athlete_custom_rotation.sql` | Adds an optional per-athlete weekly plan (`athletes.custom_rotation`) |
 | `20261221000000_session_analysis.sql` | Private heart rate and written read per session (`session_analysis`), and `athletes.hr_zones` |
+| `20261230000000_session_drafts.sql` | Workouts in progress (`session_drafts`). Run it before deploying the app version that uses it |
 
 You can run them in either of two ways.
 

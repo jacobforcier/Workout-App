@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { getExercise } from '../content'
 import { hasDemo } from '../content/demos'
 import DemoOverlay from './DemoOverlay'
@@ -6,10 +7,15 @@ import DemoOverlay from './DemoOverlay'
 /**
  * How to see an exercise done: the 3D demo first, with the YouTube tutorial as
  * a backup. Neither one leaves an in-progress workout: the demo opens on top of
- * it, and the video opens in YouTube (a new tab/app).
+ * it, and the video opens in YouTube (a new tab/app). The open demo is a step in
+ * the browser history, so swiping back closes the demo and not the workout.
  */
 export default function VideoLink({ exerciseId, compact = false }: { exerciseId: string; compact?: boolean }) {
-  const [open, setOpen] = useState(false)
+  const id = useId()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const state = location.state as { demo?: string } | null
+  const open = state?.demo === id
   const exercise = getExercise(exerciseId)
   if (!exercise) return null
   const demo = hasDemo(exercise.id)
@@ -39,7 +45,7 @@ export default function VideoLink({ exerciseId, compact = false }: { exerciseId:
     <div className="flex items-stretch gap-2">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => navigate(location, { state: { ...state, demo: id } })}
         className={`flex min-w-0 flex-1 items-center gap-3 rounded-2xl border-2 border-brand-500/40 bg-brand-50 text-left text-slate-950 hover:bg-brand-100 dark:border-brand-500/50 dark:bg-brand-500/10 dark:text-slate-50 dark:hover:bg-brand-500/20 ${size}`}
       >
         <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-sm font-black text-white">
@@ -61,7 +67,7 @@ export default function VideoLink({ exerciseId, compact = false }: { exerciseId:
           <span aria-hidden>▶&nbsp;</span>YouTube
         </a>
       )}
-      {open && <DemoOverlay exerciseId={exercise.id} onClose={() => setOpen(false)} />}
+      {open && <DemoOverlay exerciseId={exercise.id} onClose={() => navigate(-1)} />}
     </div>
   )
 }

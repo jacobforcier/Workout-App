@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import { ErrorBox, Spinner } from './components/ui'
 import { isConfigured } from './config'
+import EditSession from './pages/EditSession'
 import ExerciseDetail from './pages/ExerciseDetail'
 import Family from './pages/Family'
 import Food from './pages/Food'
@@ -10,6 +11,7 @@ import { RecipeDetail, RecipeList } from './pages/Recipes'
 import Leaderboard from './pages/Leaderboard'
 import Library from './pages/Library'
 import Login from './pages/Login'
+import NewPassword from './pages/NewPassword'
 import SessionPlayer from './pages/SessionPlayer'
 import Today from './pages/Today'
 import WorkoutDetail from './pages/WorkoutDetail'
@@ -19,7 +21,7 @@ import { useApp } from './state/AppContext'
 const Progress = lazy(() => import('./pages/Progress'))
 
 export default function App() {
-  const { session, authReady, membership, membershipError, reloadHousehold, activeAthlete, kidMode } = useApp()
+  const { session, authReady, membership, membershipError, reloadHousehold, resettingPassword, kidMode } = useApp()
 
   if (!isConfigured) {
     return (
@@ -33,6 +35,7 @@ export default function App() {
   }
   if (!authReady) return <Spinner />
   if (!session) return <Login />
+  if (resettingPassword) return <NewPassword />
   if (membershipError) {
     return (
       <Shell>
@@ -45,7 +48,7 @@ export default function App() {
   return (
     <div className={kidMode ? 'kid' : ''}>
       <Routes>
-        <Route path="/session/:workoutId" element={activeAthlete ? <SessionPlayer key={activeAthlete.id} /> : <Navigate to="/family" replace />} />
+        <Route path="/session/:workoutId" element={<SessionRoute />} />
         <Route element={<Layout />}>
           <Route index element={<Today />} />
           <Route path="library" element={<Library />} />
@@ -59,6 +62,7 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route path="progress/edit/:id" element={<EditSession />} />
           <Route path="food" element={<Food />} />
           <Route path="food/recipes" element={<RecipeList />} />
           <Route path="food/recipes/:id" element={<RecipeDetail />} />
@@ -69,6 +73,20 @@ export default function App() {
       </Routes>
     </div>
   )
+}
+
+/** Waits for the athletes, so reopening the page in the middle of a workout comes back to it. */
+function SessionRoute() {
+  const { activeAthlete, athletesReady, athletesError, reloadAthletes } = useApp()
+  if (activeAthlete) return <SessionPlayer key={activeAthlete.id} />
+  if (athletesError) {
+    return (
+      <Shell>
+        <ErrorBox error={athletesError} onRetry={() => void reloadAthletes()} title="Couldn't load your profiles" />
+      </Shell>
+    )
+  }
+  return athletesReady ? <Navigate to="/family" replace /> : <Spinner />
 }
 
 function Shell({ children }: { children: ReactNode }) {

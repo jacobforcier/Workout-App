@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import Badges from '../components/Badges'
+import UnfinishedWorkout from '../components/UnfinishedWorkout'
 import Suggestions from '../components/Suggestions'
 import { Button, Card, ErrorBox, inputClass, PageTitle, Pill, Spinner } from '../components/ui'
 import { getWorkout, isWarmupOnly, workoutName, workouts } from '../content'
-import { listSessions, recentSessionsWithLogs, recentWorkoutSessions } from '../lib/api'
+import { getDraft, listSessions, recentSessionsWithLogs, recentWorkoutSessions } from '../lib/api'
 import { formatDate, today } from '../lib/dates'
 import { bellUpSuggestions, suggestProgressions } from '../lib/progression'
 import { BRIDGE_END_WEEK, INTRO_WEEKS, mondayIndex, PLAN_DAYS } from '../lib/rotation'
@@ -38,6 +39,7 @@ function TodayFor() {
   const navigate = useNavigate()
   const todayDate = today()
 
+  const draftQ = useAsync(() => getDraft(athlete.id), [athlete.id])
   const sessionsQ = useAsync(() => listSessions(athlete.id), [athlete.id])
   const derived = useMemo(() => {
     const sessions = sessionsQ.data
@@ -112,6 +114,8 @@ function TodayFor() {
       <PageTitle sub={formatDate(todayDate, { weekday: 'long', month: 'long', day: 'numeric' })}>
         {kidMode ? `Hi ${athlete.name}! 👋` : `Today · ${athlete.name}`}
       </PageTitle>
+
+      {draftQ.data && <UnfinishedWorkout draft={draftQ.data} onGone={draftQ.reload} />}
 
       <Card>
         <div className="flex items-baseline justify-between gap-2">
