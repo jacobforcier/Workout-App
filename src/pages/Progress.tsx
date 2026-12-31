@@ -6,13 +6,14 @@ import { ChartCard, TrendLine, WeeklyBars } from '../components/Charts'
 import { Button, Card, ErrorBox, Field, inputClass, PageTitle, Spinner } from '../components/ui'
 import { benchmarkTests, workoutName } from '../content'
 import { useAsync } from '../hooks/useAsync'
-import { addBenchmark, addBodyMetric, listBenchmarks, listBodyMetrics, listSessionsWithLogs } from '../lib/api'
+import { addBenchmark, listBenchmarks, listBodyMetrics, listSessionsWithLogs } from '../lib/api'
 import { formatDate, formatDuration, today } from '../lib/dates'
 import { bellHistory, heatmap, sessionsPerWeek, swingsPerWeek } from '../lib/progressData'
 import { weeklyStreak } from '../lib/schedule'
 import { athleteStats } from '../lib/stats'
 import type { Athlete } from '../lib/types'
 import { useApp } from '../state/AppContext'
+import BodyTab from './progress/BodyTab'
 import StrengthTab from './progress/StrengthTab'
 import WorkoutTab from './progress/WorkoutTab'
 
@@ -22,6 +23,7 @@ const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const TABS = [
   { id: 'workout', label: 'Workout' },
   { id: 'strength', label: 'Strength' },
+  { id: 'body', label: 'Body' },
   { id: 'overview', label: 'Overview' },
 ] as const
 
@@ -49,7 +51,8 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
   const { kidMode } = useApp()
   const todayDate = today()
   const [params, setParams] = useSearchParams()
-  const tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'workout'
+  const tabs = TABS.filter((t) => t.id !== 'body' || athlete.kind === 'adult')
+  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'workout'
   const sessionsQ = useAsync(() => listSessionsWithLogs(athlete.id), [athlete.id])
   const benchQ = useAsync(() => listBenchmarks(athlete.id), [athlete.id])
   const bodyQ = useAsync(() => (athlete.kind === 'adult' ? listBodyMetrics(athlete.id) : Promise.resolve([])), [athlete.id, athlete.kind])
@@ -72,7 +75,7 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label="Progress views" className="flex gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-900">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -91,7 +94,8 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
       {sessions && tab === 'workout' && (
         <WorkoutTab athlete={athlete} sessions={sessions} selectedId={params.get('session')} onSelect={(id) => setParams({ tab: 'workout', session: id }, { replace: true })} />
       )}
-      {sessions && tab === 'strength' && <StrengthTab athlete={athlete} sessions={sessions} />}
+      {sessions && tab === 'strength' && <StrengthTab athlete={athlete} sessions={sessions} benchmarks={benchQ} />}
+      {tab === 'body' && <BodyTab athlete={athlete} q={bodyQ} />}
 
       {tab === 'overview' && <PageTitle sub={athlete.name}>Overview</PageTitle>}
       {tab === 'overview' && derived && (
@@ -152,8 +156,6 @@ function ProgressFor({ athlete }: { athlete: Athlete }) {
       )}
 
       {tab === 'overview' && <BenchmarksSection athlete={athlete} q={benchQ} />}
-
-      {tab === 'overview' && athlete.kind === 'adult' && <BodySection athlete={athlete} q={bodyQ} />}
 
       {tab === 'overview' && derived && derived.recent.length > 0 && (
         <Card>
@@ -220,16 +222,13 @@ function BenchmarksSection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<Retu
   return (
     <>
       {q.error && <ErrorBox error={q.error} onRetry={q.reload} title="Couldn't load benchmarks" />}
-      {tests.map((t) => (
+      {q.loading && !q.data && <Spinner />}
+      {tests.filter((t) => q.data?.some((b) => b.test_id === t.id)).map((t) => (
         <ChartCard key={t.id} title={t.name} sub={`${t.cadence} · ${t.unit}`}>
-          {q.loading && !q.data ? (
-            <Spinner />
-          ) : (
-            <TrendLine
-              data={(q.data ?? []).filter((b) => b.test_id === t.id).map((b) => ({ label: formatDate(b.tested_on), value: Number(b.value) }))}
-              unit={t.unit}
-            />
-          )}
+          <TrendLine
+            data={(q.data ?? []).filter((b) => b.test_id === t.id).map((b) => ({ label: formatDate(b.tested_on), value: Number(b.value) }))}
+            unit={t.unit}
+          />
         </ChartCard>
       ))}
       <Card>
@@ -256,79 +255,6 @@ function BenchmarksSection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<Retu
           {error && <ErrorBox error={error} title="Couldn't save" />}
           <Button type="submit" disabled={busy || !value}>
             {busy ? 'Saving…' : 'Save benchmark'}
-          </Button>
-        </form>
-      </Card>
-    </>
-  )
-}
-
-function BodySection({ athlete, q }: { athlete: Athlete; q: Q<Awaited<ReturnType<typeof listBodyMetrics>>> }) {
-  const [weight, setWeight] = useState('')
-  const [waist, setWaist] = useState('')
-  const [bodyFat, setBodyFat] = useState('')
-  const [date, setDate] = useState(today())
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await addBodyMetric({
-        athlete_id: athlete.id,
-        measured_on: date,
-        bodyweight_lb: weight ? Number(weight) : null,
-        waist_in: waist ? Number(waist) : null,
-        body_fat_pct: bodyFat ? Number(bodyFat) : null,
-      })
-      setWeight('')
-      setWaist('')
-      setBodyFat('')
-      q.reload()
-    } catch (err) {
-      setError(err as Error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const rows = q.data ?? []
-  return (
-    <>
-      {q.error && <ErrorBox error={q.error} onRetry={q.reload} title="Couldn't load body metrics" />}
-      <ChartCard title="Bodyweight" sub="lb">
-        <TrendLine data={rows.filter((r) => r.bodyweight_lb !== null).map((r) => ({ label: formatDate(r.measured_on), value: Number(r.bodyweight_lb) }))} unit="lb" />
-      </ChartCard>
-      <ChartCard title="Waist" sub="inches">
-        <TrendLine data={rows.filter((r) => r.waist_in !== null).map((r) => ({ label: formatDate(r.measured_on), value: Number(r.waist_in) }))} unit="in" />
-      </ChartCard>
-      {rows.some((r) => r.body_fat_pct != null) && (
-        <ChartCard title="Body fat" sub="%">
-          <TrendLine data={rows.filter((r) => r.body_fat_pct != null).map((r) => ({ label: formatDate(r.measured_on), value: Number(r.body_fat_pct) }))} unit="%" />
-        </ChartCard>
-      )}
-      <Card>
-        <h2 className="mb-2 text-lg font-extrabold">Log body metrics</h2>
-        <form className="flex flex-col gap-3" onSubmit={submit}>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Bodyweight (lb)">
-              <input className={inputClass} inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.]/g, ''))} />
-            </Field>
-            <Field label="Waist (in)">
-              <input className={inputClass} inputMode="decimal" value={waist} onChange={(e) => setWaist(e.target.value.replace(/[^\d.]/g, ''))} />
-            </Field>
-            <Field label="Body fat (%)">
-              <input className={inputClass} inputMode="decimal" value={bodyFat} onChange={(e) => setBodyFat(e.target.value.replace(/[^\d.]/g, ''))} />
-            </Field>
-          </div>
-          <Field label="Date">
-            <input className={inputClass} type="date" required value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          {error && <ErrorBox error={error} title="Couldn't save" />}
-          <Button type="submit" disabled={busy || (!weight && !waist && !bodyFat)}>
-            {busy ? 'Saving…' : 'Save'}
           </Button>
         </form>
       </Card>

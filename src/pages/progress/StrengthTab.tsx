@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { Card, inputClass } from '../../components/ui'
+import { Card, ErrorBox, inputClass } from '../../components/ui'
 import type { Muscle } from '../../content'
 import { lifts, MUSCLES, setsByMuscle, strengthSummary, type Lift } from '../../lib/analysis'
 import { formatDate, today } from '../../lib/dates'
-import type { Athlete, SessionWithLogs } from '../../lib/types'
-import { Heading, muted, Panel, ReadCard } from './parts'
+import type { AsyncState } from '../../hooks/useAsync'
+import type { Athlete, Benchmark, SessionWithLogs } from '../../lib/types'
+import { Heading, muted, Panel } from './parts'
+import PullUpPanel from './PullUpPanel'
 
 const MAX_BARS = 14
 
-export default function StrengthTab({ athlete, sessions }: { athlete: Athlete; sessions: SessionWithLogs[] }) {
+export default function StrengthTab({ athlete, sessions, benchmarks }: { athlete: Athlete; sessions: SessionWithLogs[]; benchmarks: AsyncState<Benchmark[]> }) {
   const todayDate = today()
   const { all, summary, muscles } = useMemo(() => {
     const all = lifts(sessions, athlete.available_bells_lb)
@@ -25,7 +27,6 @@ export default function StrengthTab({ athlete, sessions }: { athlete: Athlete; s
     )
   }
   const total = Object.values(muscles).reduce((a, b) => a + b, 0)
-  const chin = athlete.has_pullup_bar ? chinUpNote(all) : null
 
   return (
     <>
@@ -45,6 +46,9 @@ export default function StrengthTab({ athlete, sessions }: { athlete: Athlete; s
         <LiftChart lift={lift} />
       </section>
 
+      {athlete.has_pullup_bar && benchmarks.error && <ErrorBox error={benchmarks.error} onRetry={benchmarks.reload} title="Couldn't load pull-up tests" />}
+      {athlete.has_pullup_bar && benchmarks.data && <PullUpPanel athlete={athlete} sessions={sessions} tests={benchmarks.data} onSaved={benchmarks.reload} />}
+
       {total > 0 && (
         <Panel title="Sets by muscle" side={<span className={`text-sm ${muted}`}>Last 28 days</span>}>
           <MuscleMap sets={muscles} />
@@ -52,12 +56,6 @@ export default function StrengthTab({ athlete, sessions }: { athlete: Athlete; s
             Legs get {muscles.quads + muscles.glutes_hams} of {total} sets. Each lift counts once, for its main muscle. Warm-ups aren’t counted.
           </p>
         </Panel>
-      )}
-
-      {chin && (
-        <ReadCard title="Pull-ups and chin-ups">
-          <p className="leading-relaxed">{chin}</p>
-        </ReadCard>
       )}
 
       <ThenNow all={all} />
@@ -164,23 +162,6 @@ function MuscleMap({ sets }: { sets: Record<Muscle, number> }) {
       </ul>
     </div>
   )
-}
-
-function chinUpNote(all: Lift[]): string | null {
-  const change = (id: string, label: string, unit: string) => {
-    const p = all.find((l) => l.id === id)?.points
-    if (!p?.length) return null
-    const [a, b] = [Math.round(p[0].value), Math.round(p.at(-1)!.value)]
-    return a === b ? `${label} are at ${b}${unit} per set.` : `${label} went from ${a}${unit} per set to ${b}${unit}.`
-  }
-  const pulls = [
-    change('pull_up', 'Pull-ups', ''),
-    change('chin_up', 'Chin-ups', ''),
-    change('pull_up_negative', 'Pull-up negatives', ''),
-    change('chin_up_negative', 'Chin-up negatives', ''),
-  ].filter(Boolean)
-  if (pulls.length === 0) return null
-  return [...pulls, change('dead_hang', 'Hangs', ' seconds')].filter(Boolean).join(' ')
 }
 
 function ThenNow({ all }: { all: Lift[] }) {

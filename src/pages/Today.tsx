@@ -5,7 +5,8 @@ import UnfinishedWorkout from '../components/UnfinishedWorkout'
 import Suggestions from '../components/Suggestions'
 import { Button, Card, ErrorBox, inputClass, PageTitle, Pill, Spinner } from '../components/ui'
 import { getWorkout, isWarmupOnly, workoutName, workouts } from '../content'
-import { getDraft, listSessions, recentSessionsWithLogs, recentWorkoutSessions } from '../lib/api'
+import { getDraft, listBodyMetrics, listSessions, recentSessionsWithLogs, recentWorkoutSessions } from '../lib/api'
+import { waistDue } from '../lib/body'
 import { formatDate, today } from '../lib/dates'
 import { bellUpSuggestions, suggestProgressions } from '../lib/progression'
 import { BRIDGE_END_WEEK, INTRO_WEEKS, mondayIndex, PLAN_DAYS } from '../lib/rotation'
@@ -39,6 +40,7 @@ function TodayFor() {
   const navigate = useNavigate()
   const todayDate = today()
 
+  const bodyQ = useAsync(() => (athlete.kind === 'adult' ? listBodyMetrics(athlete.id) : Promise.resolve([])), [athlete.id, athlete.kind])
   const draftQ = useAsync(() => getDraft(athlete.id), [athlete.id])
   const sessionsQ = useAsync(() => listSessions(athlete.id), [athlete.id])
   const derived = useMemo(() => {
@@ -146,6 +148,13 @@ function TodayFor() {
           ))}
         </div>
       </Card>
+
+      {bodyQ.data && waistDue(bodyQ.data, todayDate) && (
+        <Link to="/progress?tab=body" className="block rounded-2xl border-2 border-slate-300 bg-slate-50 p-3 hover:border-brand-500 dark:border-slate-600 dark:bg-slate-900">
+          <span className="block font-bold">📏 Weekly waist check</span>
+          <span className="text-slate-700 dark:text-slate-300">It shows fat loss better than the scale does. Tap to add it.</span>
+        </Link>
+      )}
 
       {missed && !swapId && (
         <div role="note" className="rounded-2xl border-2 border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-900">

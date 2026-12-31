@@ -110,6 +110,8 @@ export interface BodyMetric {
   bodyweight_lb: number | null
   waist_in: number | null
   body_fat_pct: number | null
+  /** 'health' = sent from Apple Health; 'manual' = typed in (never overwritten by a sync). */
+  source: 'manual' | 'health'
 }
 
 export interface NutritionTargets {

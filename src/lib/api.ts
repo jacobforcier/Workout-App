@@ -262,8 +262,39 @@ export async function listBodyMetrics(athleteId: string): Promise<BodyMetric[]> 
   return run(() => supabase.from('body_metrics').select('*').eq('athlete_id', athleteId).order('measured_on'))
 }
 
-export async function addBodyMetric(input: Omit<BodyMetric, 'id'>): Promise<void> {
-  await run(() => supabase.from('body_metrics').insert(input))
+/** Saves the numbers given. A day has one entry: with `existing`, they're added to it and blanks are left alone. */
+export async function saveBodyMetric(
+  athleteId: string,
+  day: string,
+  values: Pick<BodyMetric, 'bodyweight_lb' | 'waist_in' | 'body_fat_pct'>,
+  existing?: BodyMetric,
+): Promise<void> {
+  if (!existing) {
+    await run(() => supabase.from('body_metrics').insert({ athlete_id: athleteId, measured_on: day, ...values }))
+    return
+  }
+  const patch: Partial<BodyMetric> = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null))
+  // A typed weight or body fat wins over later syncs; a waist alone doesn't change where the weight came from.
+  if (values.bodyweight_lb !== null || values.body_fat_pct !== null) patch.source = 'manual'
+  await run(() => supabase.from('body_metrics').update(patch).eq('id', existing.id).select().single())
+}
+
+export async function deleteBodyMetric(id: string): Promise<void> {
+  await run(() => supabase.from('body_metrics').delete().eq('id', id))
+}
+
+/** The Apple Health connection for a profile. null = not set up. */
+export async function getBodySync(athleteId: string): Promise<{ created_at: string; last_used_at: string | null } | null> {
+  return run(() => supabase.from('body_sync_keys').select('created_at, last_used_at').eq('athlete_id', athleteId).maybeSingle())
+}
+
+/** Makes a new key for the Shortcut; any earlier one stops working. It can't be read again later. */
+export async function createBodySyncKey(athleteId: string): Promise<string> {
+  return run<string>(() => supabase.rpc('create_body_sync_key', { p_athlete: athleteId }))
+}
+
+export async function deleteBodySyncKey(athleteId: string): Promise<void> {
+  await run(() => supabase.from('body_sync_keys').delete().eq('athlete_id', athleteId))
 }
 
 export async function getNutritionTargets(athleteId: string): Promise<NutritionTargets | null> {

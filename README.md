@@ -5,7 +5,7 @@ A mobile-first web app that lets one household follow kettlebell workouts, get g
 - **Today** shows the suggested workout from the weekly rotation, your streak, and progression suggestions. You can swap to any other workout.
 - **Session player** walks through the warm-up and main work step by step. It has a rest timer, an EMOM interval timer that beeps each minute, and big tap targets for logging reps and weight. It keeps the screen awake while you train.
 - **Library** has every workout and exercise with steps, form cues, and common mistakes. You can filter it to kid-safe content.
-- **Progress** opens on a **Workout** view (what changed since last time, plus heart rate and time in zones from a `.tcx` file) and a **Strength** view (rep trends per lift, sets by muscle, first vs. latest). **Overview** shows your streak, a calendar heatmap, sessions and swings per week, benchmark trends, bell history, and bodyweight and waist.
+- **Progress** opens on a **Workout** view (what changed since last time, plus heart rate and time in zones from a `.tcx` file) and a **Strength** view (rep trends per lift, sets by muscle, first vs. latest). **Overview** shows your streak, a calendar heatmap, sessions and swings per week, benchmark trends, and bell history. **Body** has weekly average weight, waist, and body fat, and connects Apple Health. **Strength** also has a pull-up tracker.
 - **Family** is where you add and edit athletes, bells, and equipment, and invite the second adult.
 - **Kid mode** turns on automatically when a kid profile is active. It uses larger buttons, simpler copy, and only kid-safe content, shows badges, and reminds kids that an adult should supervise.
 
@@ -16,6 +16,8 @@ Stack: Vite, React, TypeScript, Tailwind CSS, Supabase (Postgres, Auth, RLS), Re
 All workout data lives in Supabase. The phone keeps no workout data, no offline cache, and no local copies. If the network is down, the app says so. A finished session stays on screen so you can press **Try saving again** once you're back online.
 
 A workout in progress is saved to Supabase as you go (`session_drafts`, one per athlete), so a reload, a back swipe, or a closed tab doesn't lose it. **Today** offers to resume it. Changes made while offline stay on the open page and are sent when the connection returns; closing the page before then loses them. Time away of more than 10 minutes isn't counted in the workout's length.
+
+Weight can come from Apple Health. A web page can't read Health, so an iPhone Shortcut posts the last week's readings to `sync_body_metrics()` with a personal key (**Progress → Body → Connect Apple Health** shows the steps). The key can only add weight and body fat to its own profile. Numbers typed in the app are never overwritten.
 
 To correct or delete a saved workout, open it in **Progress → Workout** and press **Edit or delete this workout**.
 
@@ -59,6 +61,7 @@ The SQL lives in `supabase/migrations/`:
 | `20260928000300_athlete_custom_rotation.sql` | Adds an optional per-athlete weekly plan (`athletes.custom_rotation`) |
 | `20261221000000_session_analysis.sql` | Private heart rate and written read per session (`session_analysis`), and `athletes.hr_zones` |
 | `20261230000000_session_drafts.sql` | Workouts in progress (`session_drafts`). Run it before deploying the app version that uses it |
+| `20261230000100_health_sync.sql` | Weight from Apple Health: `body_sync_keys`, `create_body_sync_key()`, `sync_body_metrics()` |
 
 You can run them in either of two ways.
 
