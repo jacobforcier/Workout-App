@@ -195,6 +195,8 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
   const [repsByExercise, setRepsByExercise] = useState<Record<string, number>>({})
   // Warm-up reps set on the start screen, per warm-up item (every round of it).
   const [warmupReps, setWarmupReps] = useState<Record<string, number>>({})
+  // Warm-up bells, per warm-up item (0 = no bell). Kept apart from the main lifts, so a light warm-up never changes those.
+  const [warmupBells, setWarmupBells] = useState<Record<string, number>>({})
   // The bell follows the exercise: the newest session of any workout that used it in the same part (warm-up or main).
   const refFor = useCallback(
     (exId: string, section: 'warmup' | 'main') => (recentAny.data && lastSessionWithExercise(exId, recentAny.data, section, isWarmupOnly)) || lastSession,
@@ -227,10 +229,18 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           }
       // Reps picked on the start screen win, and count as edited (they're the athlete's own numbers).
       const picked = e.item.reps === undefined ? undefined : section === 'main' ? repsByExercise[exId] : warmupReps[e.itemKey]
-      return picked !== undefined && picked !== filled.reps ? { ...filled, reps: picked, edited: true } : filled
+      const out = picked !== undefined && picked !== filled.reps ? { ...filled, reps: picked, edited: true } : filled
+      const bell = section === 'warmup' && isLoaded(exId) ? warmupBells[e.itemKey] : undefined
+      return bell !== undefined && (bell || null) !== out.weight ? { ...out, weight: bell || null, edited: true } : out
     },
-    [logs, exerciseFor, refFor, defaultBellFor, repsByExercise, warmupReps],
+    [logs, exerciseFor, refFor, defaultBellFor, repsByExercise, warmupReps, warmupBells],
   )
+  /** One bell for every round of a warm-up move, including rounds whose reps were already changed. */
+  const setWarmupBell = (itemKey: string, bell: number) => {
+    setWarmupBells((m) => ({ ...m, [itemKey]: bell }))
+    const ids = steps.flatMap((st) => (st.kind === 'checklist' ? st.entries.filter((e) => e.itemKey === itemKey).map((e) => e.id) : []))
+    setLogs((l) => ({ ...l, ...Object.fromEntries(ids.filter((id) => l[id]).map((id) => [id, { ...l[id], weight: bell || null, edited: true }])) }))
+  }
   const updateEntry = (e: Entry, patch: Partial<EntryLog>) => {
     if (patch.weight !== undefined && patch.weight !== null) {
       const exId = exerciseFor(e.itemKey, e.item.exerciseId)
@@ -368,9 +378,10 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         bellByExercise,
         repsByExercise,
         warmupReps,
+        warmupBells,
       },
     }
-  }, [active, phase, startedAt, membership, athlete.id, sessionId, workout.id, pausedMs, endedAt, overrides, applied, sessionBell, subs, logs, emomReps, emomReached, index, rest, bellByExercise, repsByExercise, warmupReps])
+  }, [active, phase, startedAt, membership, athlete.id, sessionId, workout.id, pausedMs, endedAt, overrides, applied, sessionBell, subs, logs, emomReps, emomReached, index, rest, bellByExercise, repsByExercise, warmupReps, warmupBells])
 
   useEffect(() => {
     if (!draft) return
@@ -415,6 +426,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
     setBellByExercise(s.bellByExercise)
     setRepsByExercise(s.repsByExercise)
     setWarmupReps(s.warmupReps)
+    setWarmupBells(s.warmupBells ?? {})
     if (s.phase === 'finish') setCelebration('done')
     setPhase(s.phase)
     // Sound needs a tap first after a reload.
@@ -624,7 +636,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
           warmup={(() => {
             const wu = steps.find((x) => x.kind === 'checklist')
             if (!wu || wu.kind !== 'checklist') return []
-            const out: { key: string; id: string; reps: number; label: string }[] = []
+            const out: { key: string; id: string; reps: number; label: string; bell: number | null }[] = []
             for (const e of wu.entries) {
               if (e.item.reps === undefined || out.some((x) => x.key === e.itemKey)) continue
               const rounds = wu.entries.filter((x) => x.itemKey === e.itemKey).length
@@ -633,12 +645,14 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
                 key: e.itemKey,
                 id: exerciseFor(e.itemKey, e.item.exerciseId),
                 reps: logFor(e).reps ?? e.item.reps,
+                bell: isLoaded(exerciseFor(e.itemKey, e.item.exerciseId)) ? (logFor(e).weight ?? 0) : null,
                 label: `${e.item.unit === 'steps' ? 'steps' : 'reps'}${side}${rounds > 1 && !e.item.alternateSides ? ` ×${rounds}` : ''}`,
               })
             }
             return out
           })()}
           onWarmupReps={(key, reps) => setWarmupReps((m) => ({ ...m, [key]: reps }))}
+          onWarmupBell={setWarmupBell}
           onChange={(id, bell) => setBells([[id, bell]])}
           onAll={(bell) => {
             setSessionBell(bell)
@@ -773,7 +787,7 @@ function Player({ workout, athlete, kidMode }: { workout: Workout; athlete: Athl
         )}
 
         {step.kind === 'checklist' && (
-          <ChecklistView step={step} exerciseFor={exerciseFor} setSubs={setSubs} kidMode={kidMode} logFor={logFor} onReps={(e, reps) => updateEntry(e, { reps })} />
+          <ChecklistView step={step} exerciseFor={exerciseFor} setSubs={setSubs} kidMode={kidMode} logFor={logFor} onReps={(e, reps) => updateEntry(e, { reps })} bells={bells} onBell={setWarmupBell} />
         )}
 
         {step.kind === 'round' && (
@@ -932,6 +946,8 @@ function ChecklistView({
   kidMode,
   logFor,
   onReps,
+  bells,
+  onBell,
 }: {
   step: ChecklistStep
   exerciseFor: (itemKey: string, prescribed: string) => string
@@ -939,6 +955,8 @@ function ChecklistView({
   kidMode: boolean
   logFor: (e: Entry) => EntryLog
   onReps: (e: Entry, reps: number) => void
+  bells: number[]
+  onBell: (itemKey: string, bell: number) => void
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -946,7 +964,7 @@ function ChecklistView({
         <Pill tone="blue">Warm-up</Pill>
       </div>
       <h2 className="text-3xl font-black kid:text-4xl">Warm-up</h2>
-      <p className="-mt-2 text-slate-600 dark:text-slate-300">Easy pace. Tap one to see how or to change the reps you did. One tap when you're done with all of it.</p>
+      <p className="-mt-2 text-slate-600 dark:text-slate-300">Easy pace. Tap one to see how, or to change the reps or weight. One tap when you're done with all of it.</p>
       {step.groups.map((g, gi) => (
         <Card key={gi} className="flex flex-col gap-2">
           {g.rounds > 1 && <p className="font-extrabold">{g.rounds} rounds of:</p>}
@@ -957,6 +975,7 @@ function ChecklistView({
               const options = exerciseOptions(item.exerciseId, kidMode)
               const entries = step.entries.filter((e) => e.itemKey === itemKey)
               const reps = item.reps !== undefined ? entries.map((e) => logFor(e).reps ?? item.reps!) : []
+              const weight = isLoaded(exId) && entries.length ? (logFor(entries[0]).weight ?? 0) : null
               const changed = reps.some((r) => r !== item.reps)
               const shown = reps.length && reps.every((r) => r === reps[0]) ? { ...item, reps: reps[0] } : item
               return (
@@ -968,6 +987,7 @@ function ChecklistView({
                         {item.sets && item.sets > 1 ? `${item.sets} × ` : ''}
                         {shown === item && changed ? reps.join(', ') + ' ' + (item.unit ?? 'reps') : targetText(shown)}
                         {item.perSide ? (item.sideNames ? ' each way' : ' / side') : ''}
+                        {weight !== null && ` · ${weight === 0 ? 'no bell' : `${weight} lb`}`}
                         {changed && <span className="block text-xs font-normal text-slate-500">target {targetText(item)}</span>}
                       </span>
                     </summary>
@@ -987,6 +1007,12 @@ function ChecklistView({
                             />
                           </div>
                         ))}
+                      {weight !== null && (
+                        <div>
+                          <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Weight</span>
+                          <BellPicker bells={weightOptions(exId, bells)} value={weight} onChange={(v) => onBell(itemKey, v)} allowNone />
+                        </div>
+                      )}
                       {options.length > 1 && (
                         <select
                           className="min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 dark:border-slate-700 dark:bg-slate-900"
@@ -1077,6 +1103,7 @@ function BellsCard({
   onReps,
   warmup,
   onWarmupReps,
+  onWarmupBell,
 }: {
   kidMode: boolean
   bells: number[]
@@ -1084,8 +1111,9 @@ function BellsCard({
   onChange: (exerciseId: string, bell: number) => void
   onAll: (bell: number) => void
   onReps: (exerciseId: string, reps: number) => void
-  warmup: { key: string; id: string; reps: number; label: string }[]
+  warmup: { key: string; id: string; reps: number; label: string; bell: number | null }[]
   onWarmupReps: (itemKey: string, reps: number) => void
+  onWarmupBell: (itemKey: string, bell: number) => void
 }) {
   const [showAll, setShowAll] = useState(false)
   if (lifts.length === 0 && warmup.length === 0) return null
@@ -1101,9 +1129,12 @@ function BellsCard({
           <h3 className="mt-3 text-sm font-extrabold tracking-wide text-slate-500 uppercase">Warm-up</h3>
           <ul className="mt-1 flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
             {warmup.map((w) => (
-              <li key={w.key} className="flex items-center justify-between gap-3 py-2">
+              <li key={w.key} className="flex flex-col gap-2 py-3">
                 <span className="font-semibold">{exerciseName(w.id)}</span>
-                <RepsControl name={exerciseName(w.id)} value={w.reps} label={w.label} onChange={(v) => onWarmupReps(w.key, v)} />
+                <div className="flex items-center justify-between gap-3">
+                  <RepsControl name={exerciseName(w.id)} value={w.reps} label={w.label} onChange={(v) => onWarmupReps(w.key, v)} />
+                  {w.bell !== null && <BellSelect id={w.id} bells={bells} value={w.bell} onChange={(b) => onWarmupBell(w.key, b)} allowNone />}
+                </div>
               </li>
             ))}
           </ul>
@@ -1129,20 +1160,7 @@ function BellsCard({
                 <span />
               )}
               {l.bell !== null && (
-                <select
-                  aria-label={`Bell for ${exerciseName(l.id)}`}
-                  className="tabular min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 font-bold dark:border-slate-700 dark:bg-slate-900"
-                  value={l.bell}
-                  onChange={(e) => onChange(l.id, Number(e.target.value))}
-                >
-                  {[...new Set([...weightOptions(l.id, bells), l.bell])]
-                    .sort((a, b) => a - b)
-                    .map((b) => (
-                      <option key={b} value={b}>
-                        {b} lb{usesTwoBells(l.id) ? ' total' : ''}
-                      </option>
-                    ))}
-                </select>
+                <BellSelect id={l.id} bells={bells} value={l.bell} onChange={(b) => onChange(l.id, b)} />
               )}
             </div>
           </li>
@@ -1170,6 +1188,25 @@ function BellsCard({
         </div>
       )}
     </Card>
+  )
+}
+
+function BellSelect({ id, bells, value, onChange, allowNone }: { id: string; bells: number[]; value: number; onChange: (bell: number) => void; allowNone?: boolean }) {
+  return (
+    <select
+      aria-label={`Bell for ${exerciseName(id)}`}
+      className="tabular min-h-11 rounded-xl border-2 border-slate-300 bg-white px-2 font-bold dark:border-slate-700 dark:bg-slate-900"
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+    >
+      {[...new Set([...(allowNone ? [0] : []), ...weightOptions(id, bells), value])]
+        .sort((a, b) => a - b)
+        .map((b) => (
+          <option key={b} value={b}>
+            {b === 0 ? 'No bell' : `${b} lb${usesTwoBells(id) ? ' total' : ''}`}
+          </option>
+        ))}
+    </select>
   )
 }
 

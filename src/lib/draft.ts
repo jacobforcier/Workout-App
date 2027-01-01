@@ -23,6 +23,8 @@ export interface DraftState {
   bellByExercise: Record<string, number>
   repsByExercise: Record<string, number>
   warmupReps: Record<string, number>
+  /** Bell per warm-up item (0 = none). Missing in drafts from before it could be picked. */
+  warmupBells?: Record<string, number>
 }
 
 export interface SessionDraft {
